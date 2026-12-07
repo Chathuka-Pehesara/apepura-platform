@@ -1,0 +1,11 @@
+%% DIA-005: Agent Ecosystem & Skills Lifecycle
+flowchart LR
+    AG1["AG-001 Orchestrator"] --> AG2["AG-002 Multimodal"]
+    AG2 --> AG3["AG-003 Geo & Dedup"]
+    AG3 --> AG4["AG-004 Authority"]
+    AG4 -->|VERIFIED| AG5["AG-005 Dossier (HITL)"]
+    AG5 -->|PENDING_VERIFICATION| AG6["AG-006 Verification (HITL)"]
+    AG7["AG-007 Risk & Graph (Batch)"]
+
+    Skills["Agent Skills (SK-001..012)"] -.-> AG2 & AG3 & AG4 & AG5 & AG6 & AG7
+    MCP["MCP Fleet (MCP-001..008)"] -.-> AG2 & AG3 & AG4 & AG5 & AG6 & AG7

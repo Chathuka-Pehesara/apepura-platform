@@ -1,0 +1,19 @@
+%% DIA-010: Duplicate Detection Sequence Diagram
+sequenceDiagram
+    participant AG3 as AG-003 (SK-003)
+    participant MCP1 as MCP-001 Geo
+    participant MCP2 as MCP-002 Incident
+    participant Mod as Moderator Queue
+
+    AG3->>MCP1: TOOL-001 / TOOL-002 (Verify & Snap Road)
+    MCP1-->>AG3: ADM4 + Road Segment
+    AG3->>MCP2: TOOL-005 (PostGIS nearby 100m)
+    AG3->>MCP2: TOOL-006 (pgvector similarity)
+    MCP2-->>AG3: Candidate Incidents + Scores
+    alt Score >= 0.88 and Dist <= 50m
+        AG3->>MCP2: TOOL-007 (Link Report to Parent)
+    else Score 0.65 - 0.87
+        AG3->>Mod: Enqueue Possible Duplicate
+    else New Incident
+        AG3-->>AG3: Proceed to AG-004
+    end

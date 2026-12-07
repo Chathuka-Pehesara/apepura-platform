@@ -1,0 +1,10 @@
+%% DIA-018: Future Issue-Category Extensibility
+flowchart TB
+    Core["Core Incident Model (DB-005, DB-006)"] --> Config["incident_categories (DB-007 JSON Schema)"]
+    Config --> Roads["Phase 1-4: Road Infrastructure (Active)"]
+    Config --> Waste["Phase 5: Solid Waste"]
+    Config --> Water["Phase 5: Water Supply"]
+    Config --> Light["Phase 5: Streetlights"]
+    Config --> Env["Phase 5: Environment"]
+    Config --> Fac["Phase 5: Public Facilities"]
+    Roads & Waste & Water & Light & Env & Fac --> SharedSkills["Shared Skills (SK-001, SK-003..012)"]

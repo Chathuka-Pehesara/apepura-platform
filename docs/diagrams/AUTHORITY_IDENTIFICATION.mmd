@@ -1,0 +1,9 @@
+%% DIA-011: Authority Identification Workflow
+flowchart TD
+    In["Verified Coords + Road Segment"] --> Class{"Road Class?"}
+    Class -->|Class E / A / B| RDA["Propose RDA (National)"]
+    Class -->|Class C / D| PRDA["Propose Provincial PRDA"]
+    Class -->|Class R / Local| LA["Lookup ADM3/4 -> MC / UC / Pradeshiya Sabha"]
+    Class -->|UNKNOWN| Heuristic["AG-004 + SK-005 Reasoning via MCP-004"]
+    RDA & PRDA & LA & Heuristic --> Proposal["Save proposed_authority_id (is_confirmed=false)"]
+    Proposal --> HITL["Support/Mod Confirmation"]

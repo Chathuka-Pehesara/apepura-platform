@@ -1,0 +1,14 @@
+%% DIA-003: Backend Modular Monolith Architecture
+flowchart TB
+    API["FastAPI Routers (/api/v1)"] --> Auth["auth module"]
+    API --> Reports["reports module"]
+    API --> Incidents["incidents module"]
+    API --> Community["community module"]
+    API --> Authorities["authorities module"]
+    API --> Admin["admin module"]
+
+    Reports --> Geo["geo module (PostGIS)"]
+    Reports --> Audit["core/audit (DB-025)"]
+    Incidents --> Audit
+    Reports -->|Enqueue Event| Redis[("Redis Streams / ARQ")]
+    Auth & Reports & Incidents & Community & Authorities & Geo --> PG[("PostgreSQL + PostGIS + pgvector")]

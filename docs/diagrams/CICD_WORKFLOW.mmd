@@ -1,0 +1,9 @@
+%% DIA-017: CI/CD Workflow
+flowchart LR
+    PR["Pull Request"] --> Lint["ruff / mypy / eslint / tsc"]
+    Lint --> Tests["Unit + PostGIS + Mocked LangGraph + MCP Tests"]
+    Tests --> Sec["bandit / pip-audit / npm audit"]
+    Sec --> Merge["Merge to main"]
+    Merge --> Build["Docker Build + Trivy Scan"]
+    Build --> Staging["Deploy Staging + Alembic + Playwright + ZAP"]
+    Staging -->|Manual Approval| Prod["Production Deploy + Health Check"]

@@ -1,0 +1,18 @@
+%% DIA-001: System Context Diagram
+flowchart LR
+    Citizen["Citizens & Communities (Mobile / Web - si/ta/en)"]
+    Moderator["Community Moderators & Support Admins"]
+    Authority["Road & Local Authorities (RDA, PRDAs, MCs, UCs, PSs)"]
+    Platform["Reality to Resolution Platform (Core API + LangGraph + MCP)"]
+    GIS["OpenStreetMap & OCHA COD-AB Datasets"]
+    LLM["LLM & Vision Providers (Gemini / OpenAI)"]
+    Comms["SMS / Email / Push Gateways"]
+
+    Citizen -->|Report Hazards, Confirm, Track| Platform
+    Platform -->|Status Updates, Safety Warnings| Citizen
+    Moderator -->|Triage, Moderate, HITL Approve| Platform
+    Platform -->|HITL-Approved Dossiers / Dashboard| Authority
+    Authority -->|Progress Updates, Repair Evidence| Platform
+    GIS -->|Offline Batch Sync| Platform
+    Platform <-->|Anonymized Multimodal Inference| LLM
+    Platform -->|Notifications & Approved Emails| Comms

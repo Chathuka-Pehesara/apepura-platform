@@ -1,0 +1,9 @@
+%% DIA-014: Geographic Intelligence Architecture
+flowchart LR
+    HDX["OCHA COD-AB (ADM1-4)"] --> ETL["Batch GIS Loader"]
+    OSM["Geofabrik Sri Lanka OSM"] --> ETL
+    ETL --> PostGIS[("PostGIS (DB-011, DB-012)")]
+    PostGIS --> SyncGeo["Sync FastAPI Geo Service (<50ms)"]
+    PostGIS --> MCP1["MCP-001 (TOOL-001..004)"]
+    SyncGeo --> Report["Report Intake"]
+    MCP1 --> Agents["AG-003, AG-004, AG-007"]

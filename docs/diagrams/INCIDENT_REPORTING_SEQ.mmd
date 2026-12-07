@@ -1,0 +1,20 @@
+%% DIA-009: Incident Reporting Sequence Diagram
+sequenceDiagram
+    actor Citizen
+    participant App as Mobile/Web App
+    participant API as FastAPI Backend
+    participant S3 as Object Storage
+    participant Scan as ClamAV/EXIF Worker
+    participant AI as LangGraph (AG-001..004)
+
+    Citizen->>App: Capture photo + GPS/pin
+    App->>API: GET /incidents/nearby?lat&lng
+    API-->>App: Nearby open incidents (no PII)
+    Citizen->>App: Confirm New Report
+    App->>API: POST /reports (idempotency_key)
+    API->>API: PostGIS ADM1-4 + Save DB-005/006
+    API-->>App: 201 Created (<800ms)
+    App->>S3: Presigned PUT compressed image
+    S3-->>Scan: Scan & strip EXIF -> CLEAN
+    Scan->>AI: Enqueue report.submitted
+    AI->>AI: Classify, Dedup, Propose Authority

@@ -1,0 +1,40 @@
+%% DIA-007: MCP Server Architecture
+flowchart LR
+    subgraph Agents["LangGraph Agents"]
+        AG2["AG-002 Multimodal"]
+        AG3["AG-003 Geo/Dedup"]
+        AG4["AG-004 Authority"]
+        AG5["AG-005 Dossier (HITL)"]
+        AG6["AG-006 Verification"]
+        AG7["AG-007 Risk/Graph"]
+    end
+
+    subgraph Gate["Service JWT + mTLS + Rate Limit + Audit"]
+        MCP1["MCP-001 Geo (TOOL-001..004)"]
+        MCP2["MCP-002 Incident (TOOL-005..008)"]
+        MCP3["MCP-003 Community (TOOL-009..012)"]
+        MCP4["MCP-004 Authority (TOOL-013..016)"]
+        MCP5["MCP-005 Notify (TOOL-017..020)"]
+        MCP6["MCP-006 Evidence (TOOL-021..024)"]
+        MCP7["MCP-007 Analytics (TOOL-025..028)"]
+        MCP8["MCP-008 Research (TOOL-029..032)"]
+    end
+
+    AG2 --> MCP2
+    AG2 --> MCP6
+    AG3 --> MCP1
+    AG3 --> MCP2
+    AG3 --> MCP3
+    AG4 --> MCP1
+    AG4 --> MCP4
+    AG4 --> MCP8
+    AG5 --> MCP2
+    AG5 --> MCP4
+    AG5 --> MCP5
+    AG5 --> MCP6
+    AG6 --> MCP2
+    AG6 --> MCP3
+    AG6 --> MCP6
+    AG7 --> MCP1
+    AG7 --> MCP2
+    AG7 --> MCP7

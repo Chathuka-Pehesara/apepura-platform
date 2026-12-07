@@ -1,0 +1,19 @@
+%% DIA-013: Database Entity-Relationship Diagram
+erDiagram
+    USERS ||--o{ CITIZEN_REPORTS : submits
+    USERS ||--o{ INCIDENT_CONFIRMATIONS : confirms
+    INCIDENT_CATEGORIES ||--o{ INCIDENTS : categorizes
+    INCIDENTS ||--o{ CITIZEN_REPORTS : consolidates
+    INCIDENTS ||--o{ EVIDENCE : has
+    INCIDENTS ||--o{ INCIDENT_CONFIRMATIONS : receives
+    INCIDENTS }o--|| ADMINISTRATIVE_REGIONS : within
+    INCIDENTS }o--o| ROAD_SEGMENTS : snapped_to
+    AUTHORITIES ||--o{ JURISDICTION_MAPPINGS : governs
+    INCIDENTS ||--o{ AUTHORITY_ASSIGNMENTS : assigned_to
+    AUTHORITIES ||--o{ AUTHORITY_ASSIGNMENTS : owns
+    INCIDENTS ||--o{ FOLLOWUP_TASKS : tracks
+    INCIDENTS ||--o{ COMMUNICATIONS : logs
+    INCIDENTS ||--o{ RESOLUTIONS : resolved_by
+    RESOLUTIONS ||--o{ VERIFICATION_RECORDS : verified_by
+    INCIDENTS ||--o{ AGENT_EXECUTIONS : processed_by
+    USERS ||--o{ AUDIT_LOGS : audited_in

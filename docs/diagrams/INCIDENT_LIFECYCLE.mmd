@@ -1,0 +1,19 @@
+%% DIA-012: Incident Resolution Lifecycle
+stateDiagram-v2
+    [*] --> REPORTED
+    REPORTED --> TRIAGED : AI or Manual Triage
+    REPORTED --> DUPLICATE : Merged
+    REPORTED --> REJECTED : Spam/Invalid
+    TRIAGED --> VERIFIED : Evidence Sufficient
+    TRIAGED --> DUPLICATE : Merged
+    VERIFIED --> ASSIGNED_TO_AUTHORITY : HITL Approved Dispatch
+    ASSIGNED_TO_AUTHORITY --> IN_PROGRESS : Authority Acknowledged
+    ASSIGNED_TO_AUTHORITY --> ESCALATED : SLA Overdue
+    IN_PROGRESS --> PENDING_VERIFICATION : Repair Photo Uploaded
+    PENDING_VERIFICATION --> RESOLVED : Human + Evidence Verified
+    PENDING_VERIFICATION --> REOPENED : Verification Failed
+    RESOLVED --> REOPENED : Citizen Re-reports Defect
+    REOPENED --> ASSIGNED_TO_AUTHORITY
+    ESCALATED --> IN_PROGRESS
+    DUPLICATE --> [*]
+    REJECTED --> [*]

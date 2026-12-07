@@ -1,0 +1,29 @@
+%% DIA-015: Security Trust Boundaries
+flowchart TB
+    subgraph Untrusted["Untrusted Zone"]
+        Users["Citizens / Public Web / Mobile"]
+        Uploads["Raw Media & Citizen Text"]
+    end
+
+    subgraph DMZ["Edge & Gateway"]
+        WAF["WAF + Rate Limiter + TLS 1.3"]
+    end
+
+    subgraph CoreZone["Trusted App Zone"]
+        API["FastAPI (RBAC/ABAC + Pydantic)"]
+        AV["ClamAV + EXIF Stripper"]
+    end
+
+    subgraph AIZone["Sandboxed AI Zone (No Direct DB)"]
+        LG["LangGraph Agents"]
+        MCP["MCP-001..008 (Service JWT + HITL Gate)"]
+    end
+
+    subgraph DataZone["Restricted Data Zone"]
+        DB[("PostgreSQL (PII Isolated)")]
+    end
+
+    Users --> WAF --> API
+    Uploads --> AV --> DB
+    API --> DB
+    LG <-->|Schema + Auth Boundary| MCP --> DB

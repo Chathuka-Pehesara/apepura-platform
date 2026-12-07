@@ -1,0 +1,15 @@
+%% DIA-006: LangGraph Orchestration Workflow
+flowchart TD
+    Start(["Event: report.submitted"]) --> AG001["AG-001: Intake Orchestrator"]
+    AG001 --> CheckMedia{"Has Media or Voice?"}
+    CheckMedia -->|Yes| AG002M["AG-002: Voice (SK-012) & Vision (SK-002)"]
+    CheckMedia -->|No| AG002T["AG-002: Text Classification (SK-001, SK-006)"]
+    AG002M --> AG002T
+    AG002T --> AG003["AG-003: Geo Verify (SK-004) & Dedup (SK-003)"]
+    AG003 --> DedupGate{"Duplicate Decision?"}
+    DedupGate -->|MERGE >= 0.88| Link["Link to Parent Incident & End"]
+    DedupGate -->|REVIEW 0.65-0.87| ModQ["Queue for Moderator Review"]
+    DedupGate -->|NEW| AG004["AG-004: Propose Authority (SK-005)"]
+    AG004 --> End(["Checkpoint Saved & Complete"])
+    ModQ --> AG004
+    Link --> End

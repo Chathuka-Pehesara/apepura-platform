@@ -1,0 +1,8 @@
+%% DIA-004: Mobile Application Architecture (React Native + Expo)
+flowchart TB
+    UI["Expo Router UI (si / ta / en)"] --> Capture["Camera + Image Compressor (<= 500KB) + Voice Recorder"]
+    UI --> Map["MapLibre GL + Manual Pin Fallback"]
+    Capture --> NetCheck{"Online?"}
+    NetCheck -->|Yes| Presign["POST /reports + S3 Presigned PUT"]
+    NetCheck -->|No| SQLite[("expo-sqlite Offline Drafts")]
+    SQLite -->|Background Sync + Idempotency Key| Presign

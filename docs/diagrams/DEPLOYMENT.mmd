@@ -1,0 +1,32 @@
+%% DIA-016: Deployment Architecture
+flowchart TB
+    Internet(("Internet / Mobile & Web Users")) --> Edge["CDN + WAF + TLS 1.3 Reverse Proxy"]
+
+    subgraph VPC["Private Cloud VPC"]
+        subgraph AppSubnet["Application Subnet"]
+            Web["Next.js Containers"]
+            API["FastAPI Modular Monolith Containers"]
+        end
+
+        subgraph AISubnet["Isolated AI & MCP Subnet"]
+            Workers["LangGraph + Media Workers"]
+            MCPFleet["MCP-001..008 Containers"]
+        end
+
+        subgraph DataSubnet["Data Subnet (No Public IP)"]
+            PG[("PostgreSQL 16 + PostGIS + pgvector")]
+            Redis[("Redis 7")]
+            S3[("S3 / R2 Object Storage")]
+        end
+    end
+
+    Edge --> Web
+    Edge --> API
+    API --> PG
+    API --> Redis
+    API --> S3
+    Redis --> Workers
+    Workers --> MCPFleet
+    MCPFleet --> PG
+    MCPFleet --> S3
+    Workers -->|HTTPS Outbound Allowlist| LLM["LLM APIs & LangSmith"]

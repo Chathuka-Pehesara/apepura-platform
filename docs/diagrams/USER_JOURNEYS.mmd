@@ -1,0 +1,14 @@
+%% DIA-008: Core User Journeys
+flowchart LR
+    subgraph Citizen["Citizen 60s Journey"]
+        C1["Select SI/TA/EN"] --> C2["GPS or Manual Pin"]
+        C2 --> C3{"Nearby Match?"}
+        C3 -->|Yes| C4["Confirm Existing Issue"]
+        C3 -->|No| C5["Photo/Voice + Submit"]
+    end
+
+    subgraph Authority["Authority Journey"]
+        A1["Jurisdiction Login"] --> A2["Filter Priority Queue"]
+        A2 --> A3["Inspect Dossier (No PII)"]
+        A3 --> A4["Update Status & Upload Repair Photo"]
+    end
