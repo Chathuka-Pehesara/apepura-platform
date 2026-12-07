@@ -23,6 +23,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install ruff mypy bandit pip-audit
+          if [ -f backend/requirements.txt ]; then pip install -r backend/requirements.txt; fi
       - name: Run ruff lint & format check
         run: |
           ruff check backend agents mcp_servers
