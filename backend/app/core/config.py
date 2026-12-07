@@ -1,0 +1,35 @@
+"""Core application settings loaded from environment variables."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Platform-wide configuration for Reality to Resolution."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    platform_name: str = "Reality to Resolution"
+    environment: str = "development"
+    country_code: str = "LK"
+    default_language: str = "en"
+    supported_languages: str = "si,ta,en"
+    ai_enabled: bool = False
+
+    api_v1_prefix: str = "/api/v1"
+    cors_allowed_origins: str = "http://localhost:3000"
+
+    database_url: str = "postgresql+asyncpg://apepura:apepura_dev_password@localhost:5432/apepura_db"
+    redis_url: str = "redis://localhost:6379/0"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()
+
