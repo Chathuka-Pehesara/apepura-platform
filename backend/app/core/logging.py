@@ -5,6 +5,8 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+from app.core.telemetry import get_correlation_id
+
 
 class JsonFormatter(logging.Formatter):
     """Formats log records as single-line JSON for observability ingestion."""
@@ -16,7 +18,7 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
-        correlation_id = getattr(record, "correlation_id", None)
+        correlation_id = getattr(record, "correlation_id", None) or get_correlation_id()
         if correlation_id:
             payload["correlation_id"] = correlation_id
         if record.exc_info:
@@ -32,4 +34,3 @@ def configure_logging(level: str = "INFO") -> None:
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(level.upper())
-

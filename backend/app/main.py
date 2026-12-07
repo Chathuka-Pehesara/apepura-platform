@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
+from app.core.telemetry import CorrelationIdMiddleware
 
 
 class HealthResponse(BaseModel):
@@ -39,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
+    app.add_middleware(CorrelationIdMiddleware)
 
     @app.middleware("http")
     async def add_security_headers(request: object, call_next: object) -> Response:
