@@ -1,0 +1,114 @@
+name: CI/CD Pipeline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  python-quality:
+    name: Python Lint, Typecheck & Security (ruff, mypy, bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install QA & Security Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff mypy bandit pip-audit
+      - name: Run ruff lint & format check
+        run: |
+          ruff check backend agents mcp_servers
+          ruff format --check backend agents mcp_servers
+      - name: Run mypy strict typecheck
+        run: mypy backend agents mcp_servers --ignore-missing-imports
+      - name: Run bandit SAST
+        run: bandit -r backend agents mcp_servers -q --exit-zero
+      - name: Run pip-audit on requirements (if present)
+        run: |
+          if [ -f backend/requirements.txt ]; then pip-audit -r backend/requirements.txt; fi
+          if [ -f agents/requirements.txt ]; then pip-audit -r agents/requirements.txt; fi
+          if [ -f mcp_servers/requirements.txt ]; then pip-audit -r mcp_servers/requirements.txt; fi
+
+  python-tests:
+    name: Python Unit & Integration Tests
+    runs-on: ubuntu-latest
+    needs: python-quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pytest-asyncio httpx
+          if [ -f backend/requirements.txt ]; then pip install -r backend/requirements.txt; fi
+      - name: Run pytest
+        env:
+          AI_ENABLED: "false"
+          ENVIRONMENT: "test"
+        run: |
+          if ls backend/tests/*.py 1> /dev/null 2>&1 || ls backend/tests/**/*.py 1> /dev/null 2>&1; then
+            pytest backend/tests
+          else
+            echo "No backend tests yet (Phase 0 bootstrap)"
+          fi
+
+  typescript-quality:
+    name: Web & Mobile Lint & Typecheck (eslint, tsc)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check Web (Next.js)
+        run: |
+          if [ -f web/package.json ]; then
+            cd web
+            npm ci
+            npm run lint
+            npx tsc --noEmit
+          else
+            echo "web/package.json not initialized yet"
+          fi
+      - name: Check Mobile (Expo)
+        run: |
+          if [ -f mobile/package.json ]; then
+            cd mobile
+            npm ci
+            npm run lint
+            npx tsc --noEmit
+          else
+            echo "mobile/package.json not initialized yet"
+          fi
+
+  container-scan:
+    name: Container Build & Trivy Scan
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [python-tests, typescript-quality]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & Scan Backend Image (if Dockerfile exists)
+        run: |
+          if [ -f backend/Dockerfile ]; then
+            docker build -t apepura-backend:ci ./backend
+          else
+            echo "backend/Dockerfile not added yet"
+          fi
+      - name: Run Trivy filesystem vulnerability scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          severity: "CRITICAL,HIGH"
+          exit-code: "1"
