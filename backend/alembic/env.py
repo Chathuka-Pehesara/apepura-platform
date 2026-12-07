@@ -8,6 +8,8 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 
 from app.core import models  # noqa: F401
+from app.modules.geo import models as geo_models  # noqa: F401
+from app.modules.incidents import models as incident_models  # noqa: F401
 from app.core.config import get_settings
 from app.core.database import Base
 
