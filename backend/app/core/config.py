@@ -24,7 +24,9 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     cors_allowed_origins: str = "http://localhost:3000"
 
-    database_url: str = "postgresql+asyncpg://apepura:apepura_dev_password@localhost:5432/apepura_db"
+    database_url: str = (
+        "postgresql+asyncpg://apepura:apepura_dev_password@localhost:5432/apepura_db"
+    )
     redis_url: str = "redis://localhost:6379/0"
 
 
@@ -32,4 +34,3 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return cached application settings instance."""
     return Settings()
-

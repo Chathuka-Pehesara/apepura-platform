@@ -3,6 +3,7 @@
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
@@ -53,7 +54,7 @@ def test_parse_cod_ab_feature_extracts_pcodes_and_multipolygon() -> None:
 
 def test_parse_osm_road_feature_and_cli_dry_run(tmp_path: Path) -> None:
     """Verify OSM road parsing and CLI --dry-run execution without DB/Docker."""
-    road_fc = {
+    road_fc: dict[str, Any] = {
         "type": "FeatureCollection",
         "features": [
             {

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Protocol
 
 from pydantic import BaseModel
 
@@ -86,7 +86,8 @@ class PostGISQueries:
     NEAREST_ROAD_SQL: str = (
         "SELECT id AS road_segment_id, road_name, road_code, osm_highway, "
         "COALESCE(verified_road_class, inferred_road_class) AS road_class, "
-        "ST_Distance(geom, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography) AS snap_distance_m "
+        "ST_Distance(geom, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography) "
+        "AS snap_distance_m "
         "FROM road_segments "
         "WHERE ST_DWithin(geom, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :max_dist) "
         "ORDER BY snap_distance_m ASC LIMIT 1"
@@ -118,9 +119,7 @@ class InMemoryGeoRepository:
         for r_lat, r_lng, road in self._roads:
             # Approximate meter distance for unit test fixtures
             approx_m = (((lat - r_lat) * 111_320) ** 2 + ((lng - r_lng) * 110_540) ** 2) ** 0.5
-            if approx_m <= max_distance_m and (
-                best is None or approx_m < best.snap_distance_m
-            ):
+            if approx_m <= max_distance_m and (best is None or approx_m < best.snap_distance_m):
                 best = road.model_copy(update={"snap_distance_m": round(approx_m, 2)})
         return best
 
@@ -192,9 +191,7 @@ class GeoService:
             )
 
         adm_map: dict[int, AdminBoundaryHit] = {r.adm_level: r for r in regions}
-        names_en: dict[str, str] = {
-            f"adm{lvl}": hit.name_en for lvl, hit in adm_map.items()
-        }
+        names_en: dict[str, str] = {f"adm{lvl}": hit.name_en for lvl, hit in adm_map.items()}
 
         road = self._repo.find_nearest_road(lat, lng, max_distance_m=max_road_snap_m)
         snap_dist = road.snap_distance_m if road else None

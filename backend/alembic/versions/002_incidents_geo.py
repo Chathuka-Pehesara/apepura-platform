@@ -8,8 +8,9 @@ Create Date: 2026-12-07
 import geoalchemy2
 import pgvector.sqlalchemy
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision: str = "002_incidents_geo"
 down_revision: str | None = "001_core"
@@ -33,7 +34,12 @@ def upgrade() -> None:
         sa.Column("name_ta", sa.String(length=200), nullable=True),
         sa.Column(
             "geom",
-            geoalchemy2.Geography(geometry_type="MULTIPOLYGON", srid=4326, from_text="ST_GeogFromText", name="geography"),
+            geoalchemy2.Geography(
+                geometry_type="MULTIPOLYGON",
+                srid=4326,
+                from_text="ST_GeogFromText",
+                name="geography",
+            ),
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id"),
@@ -56,7 +62,9 @@ def upgrade() -> None:
         sa.Column("verified_road_class", sa.String(length=16), nullable=True),
         sa.Column(
             "geom",
-            geoalchemy2.Geography(geometry_type="LINESTRING", srid=4326, from_text="ST_GeogFromText", name="geography"),
+            geoalchemy2.Geography(
+                geometry_type="LINESTRING", srid=4326, from_text="ST_GeogFromText", name="geography"
+            ),
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id"),
@@ -87,7 +95,9 @@ def upgrade() -> None:
         sa.Column("reliability_score", sa.Integer(), nullable=False),
         sa.Column(
             "public_geom",
-            geoalchemy2.Geography(geometry_type="POINT", srid=4326, from_text="ST_GeogFromText", name="geography"),
+            geoalchemy2.Geography(
+                geometry_type="POINT", srid=4326, from_text="ST_GeogFromText", name="geography"
+            ),
             nullable=False,
         ),
         sa.Column("adm1_pcode", sa.String(length=32), nullable=True),
@@ -122,7 +132,9 @@ def upgrade() -> None:
         sa.Column("language", sa.String(length=8), nullable=False),
         sa.Column(
             "raw_geom",
-            geoalchemy2.Geography(geometry_type="POINT", srid=4326, from_text="ST_GeogFromText", name="geography"),
+            geoalchemy2.Geography(
+                geometry_type="POINT", srid=4326, from_text="ST_GeogFromText", name="geography"
+            ),
             nullable=False,
         ),
         sa.Column("category_attributes", _JSONB, nullable=False),

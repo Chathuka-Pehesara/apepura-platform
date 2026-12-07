@@ -1,4 +1,4 @@
-"""Unit tests for Deterministic PostGIS Reverse Geocode & Road Snap Service (TASK-010, TC-004, TC-005)."""
+"""Unit tests for PostGIS Reverse Geocode & Road Snap Service (TASK-010, TC-004, TC-005)."""
 
 import uuid
 

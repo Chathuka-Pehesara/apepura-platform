@@ -13,9 +13,7 @@ class AdministrativeRegion(Base):
     """DB-011: Multi-level administrative boundaries (ADM0..ADM4)."""
 
     __tablename__ = "administrative_regions"
-    __table_args__ = (
-        Index("ix_admin_regions_level_parent", "adm_level", "parent_pcode"),
-    )
+    __table_args__ = (Index("ix_admin_regions_level_parent", "adm_level", "parent_pcode"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=generate_uuid7)
     country_code: Mapped[str] = mapped_column(String(2), nullable=False)

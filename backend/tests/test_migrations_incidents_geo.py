@@ -1,4 +1,4 @@
-"""Unit tests for Incident, Report, Media, and Geo models and 002_incidents_geo migration (TASK-007)."""
+"""Unit tests for Incident/Geo models and 002_incidents_geo migration (TASK-007)."""
 
 from pathlib import Path
 

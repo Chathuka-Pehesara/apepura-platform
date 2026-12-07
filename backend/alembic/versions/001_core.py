@@ -6,9 +6,9 @@ Create Date: 2026-12-07
 """
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
 
+from alembic import op
 from app.core.audit import AUDIT_IMMUTABILITY_SQL
 
 revision: str = "001_core"
