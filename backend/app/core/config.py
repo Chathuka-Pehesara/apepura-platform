@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     )
     redis_url: str = "redis://localhost:6379/0"
 
+    jwt_secret_key: str = "dev-only-insecure-secret-change-in-prod"  # noqa: S105
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_days: int = 30
+
 
 @lru_cache
 def get_settings() -> Settings:

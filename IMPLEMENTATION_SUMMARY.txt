@@ -1,0 +1,211 @@
+================================================================================
+REALITY TO RESOLUTION (apepura-platform)
+BEGINNER-FRIENDLY IMPLEMENTATION SUMMARY — PHASE 0 (FOUNDATION)
+================================================================================
+
+Welcome! This guide explains everything we have built so far in Phase 0
+(TASK-001 through TASK-010), which files were created, and what tools/libraries
+were used—written in plain, beginner-friendly language.
+
+--------------------------------------------------------------------------------
+1. WHAT WE BUILT SO FAR (THE BIG PICTURE)
+--------------------------------------------------------------------------------
+Before building user-facing screens or AI features, a real software platform
+needs a solid foundation. In Phase 0, we set up:
+
+  [1] Project Folder Structure & Local Services (TASK-001)
+      Organized folders for backend, AI agents, MCP servers, web, mobile, and
+      infrastructure, plus Docker Compose config for PostgreSQL, Redis, and MinIO.
+
+  [2] Automated Quality & Security Checks / CI/CD (TASK-002)
+      GitHub Actions workflows that automatically check code style, type safety,
+      tests, and security vulnerabilities on every push or pull request.
+
+  [3] Backend Web Server Skeleton (TASK-003)
+      A FastAPI application with a /api/v1/health endpoint and security headers.
+
+  [4] Request Tracking & Structured Logs (TASK-004)
+      Middleware that tags every request with a unique X-Correlation-ID so logs
+      and background jobs can be traced together.
+
+  [5] Tamper-Proof Audit Log Service (TASK-005)
+      An append-only audit logger that hides sensitive personal data (like phone
+      numbers) and blocks UPDATE/DELETE in PostgreSQL.
+
+  [6] Database Migrations & Core User/Role Tables (TASK-006)
+      Alembic setup and the first database migration (users, roles, permissions,
+      communities, audit_logs) using time-ordered UUIDv7 IDs.
+
+  [7] Incident, Report, Media & Map Tables (TASK-007)
+      The second database migration adding PostGIS geographic columns (for maps)
+      and pgvector columns (for AI similarity search).
+
+  [8] Sri Lanka Map & Road Data Loader (TASK-008)
+      An ETL script that reads Sri Lankan administrative boundaries (Provinces,
+      Districts, DSDs, GNDs) and OpenStreetMap roads, classifying roads into
+      Sri Lankan classes (E, A, B, C, D, R).
+
+  [9] Default Roles & Road Categories Seed (TASK-009)
+      An idempotent (safe-to-rerun) script that sets up the 9 user roles,
+      14 permissions, and the trilingual (Sinhala, Tamil, English) Road
+      Infrastructure category.
+
+  [10] Geographic Lookup & Road Snapping Service (TASK-010)
+      A deterministic service that checks if GPS coordinates are inside Sri
+      Lanka, finds which administrative division they belong to, snaps them to
+      the nearest road, and calculates a location confidence score.
+
+--------------------------------------------------------------------------------
+2. FILES CREATED & WHAT EACH ONE DOES
+--------------------------------------------------------------------------------
+
+A. Root & CI/CD Configuration
+  - .env.example
+      Template for environment variables (database URL, language settings,
+      AI_ENABLED=false so the app works even without AI keys).
+  - .gitignore
+      Tells Git to ignore secrets (.env), virtual environments (.venv), and
+      temporary cache files.
+  - docker-compose.yml
+      Defines local containers for PostgreSQL 16 (with PostGIS + pgvector),
+      Redis (cache/queue), and MinIO (S3-compatible file storage).
+  - pyproject.toml
+      Central settings file for Python tools: ruff (linter/formatter), mypy
+      (type checker), pytest (test runner), bandit (security scanner), and
+      pyright/pyrefly (editor import paths).
+  - .github/workflows/ci.yml
+      GitHub Actions pipeline that runs ruff, mypy, bandit, pip-audit, pytest,
+      and Trivy automatically when code is pushed.
+
+B. Infrastructure & Seed Scripts (infra/)
+  - infra/docker/postgres.Dockerfile & infra/docker/postgres-init.sql
+      Builds a PostgreSQL 16 image with both PostGIS and pgvector enabled.
+  - infra/scripts/seed_srilanka_gis.py
+      Parses OCHA COD-AB administrative boundary GeoJSONs and OpenStreetMap
+      road GeoJSONs, inferring Sri Lankan road classes (E/A/B/C/D/R).
+  - infra/scripts/seed_defaults.py
+      Seeds the 9 roles (ROLE-01 to ROLE-09), 14 permissions, and the default
+      ROAD_INFRASTRUCTURE category in Sinhala, Tamil, and English.
+
+C. Backend Core (backend/app/)
+  - backend/requirements.txt
+      List of Python packages needed by the backend.
+  - backend/app/main.py
+      Creates the FastAPI app, enables CORS, adds security headers, attaches
+      CorrelationIdMiddleware, and exposes GET /api/v1/health.
+  - backend/app/core/config.py
+      Loads settings safely from .env using Pydantic Settings.
+  - backend/app/core/logging.py
+      Formats all logs as JSON and automatically includes correlation_id.
+  - backend/app/core/telemetry.py
+      Generates/propagates X-Correlation-ID across HTTP requests, logs, and
+      OpenTelemetry spans.
+  - backend/app/core/audit.py
+      Append-only AuditService that redacts Sri Lankan phone numbers and PII,
+      plus PostgreSQL trigger SQL that blocks UPDATE/DELETE on audit_logs.
+  - backend/app/core/database.py
+      SQLAlchemy declarative Base and generate_uuid7() (time-ordered UUIDs).
+  - backend/app/core/models.py
+      Database table definitions for communities, users, roles, permissions,
+      user_roles, role_permissions, and audit_logs.
+
+D. Database Migrations (backend/alembic/)
+  - backend/alembic.ini & backend/alembic/env.py
+      Configuration telling Alembic how to track and generate DB migrations.
+  - backend/alembic/versions/001_core.py
+      First migration: creates core auth/RBAC/audit tables + immutability rule.
+  - backend/alembic/versions/002_incidents_geo.py
+      Second migration: creates administrative_regions, road_segments,
+      incident_categories, incidents, citizen_reports, evidence,
+      incident_confirmations, and geographic_locations.
+
+E. Domain Modules (backend/app/modules/)
+  - backend/app/modules/geo/models.py
+      PostGIS Geography models for AdministrativeRegion and RoadSegment.
+  - backend/app/modules/geo/service.py
+      GeoService: validates coordinates against Sri Lanka bounds, queries
+      ADM1-ADM4 boundaries & nearest road, and scores location confidence.
+  - backend/app/modules/incidents/models.py
+      ORM models for IncidentCategory, Incident, CitizenReport (with 768-dim
+      pgvector embedding), Evidence, IncidentConfirmation, GeographicLocation.
+
+F. Automated Tests (backend/tests/)
+  - backend/tests/conftest.py
+      Pytest setup so imports work from both repo root and backend/.
+  - backend/tests/test_health.py
+      Tests GET /api/v1/health and security headers.
+  - backend/tests/test_telemetry.py
+      Tests correlation_id logging, worker context propagation, and middleware.
+  - backend/tests/test_audit.py
+      Tests PII redaction and append-only audit constraints.
+  - backend/tests/test_migrations_core.py
+      Tests UUIDv7 generation and offline SQL generation for 001_core.
+  - backend/tests/test_migrations_incidents_geo.py
+      Tests PostGIS/pgvector models and offline SQL generation for 002.
+  - backend/tests/test_seed_srilanka_gis.py
+      Tests Sri Lankan road class inference and GeoJSON parsing.
+  - backend/tests/test_seed_defaults.py
+      Tests that running default role/category seeding twice causes no errors.
+  - backend/tests/test_geo_service.py
+      Tests reverse geocoding, ocean coordinate rejection, and confidence math.
+
+G. Other Placeholders (Ready for Future Phases)
+  - agents/__init__.py & agents/README.md (Phase 2: AI Agents)
+  - mcp_servers/__init__.py & mcp_servers/README.md (Phase 2: MCP Tools)
+  - web/README.md (Phase 1: Next.js Web App)
+  - mobile/README.md (Phase 1: React Native + Expo Mobile App)
+  - docs/ (Complete 111-file architecture, requirements, and task backlog)
+
+--------------------------------------------------------------------------------
+3. TOOLS & LIBRARIES USED (BEGINNER CHEAT SHEET)
+--------------------------------------------------------------------------------
+
+1. FastAPI
+   A modern, fast Python web framework for building REST APIs. It automatically
+   validates request/response data and generates interactive API docs (/docs).
+
+2. Pydantic & Pydantic Settings
+   Libraries that check data types at runtime (for example, ensuring a latitude
+   is a float) and load configuration safely from .env files.
+
+3. SQLAlchemy 2.0
+   An ORM (Object-Relational Mapper) that lets us define database tables as
+   Python classes instead of writing repetitive raw SQL everywhere.
+
+4. Alembic
+   A database migration tool for SQLAlchemy. Think of it like "Git for your
+   database tables"—it tracks versioned upgrades (001_core, 002_incidents_geo).
+
+5. PostgreSQL + PostGIS + pgvector
+   - PostgreSQL: Our main relational database.
+   - PostGIS + GeoAlchemy2: Adds geographic types (points, roads, polygons) so
+     we can ask "which Divisional Secretariat contains this GPS point?".
+   - pgvector: Adds vector columns so AI can search for similar/duplicate
+     reports by meaning.
+
+6. OpenTelemetry (OTel)
+   An observability standard for tracing requests across APIs and workers
+   using a shared correlation_id / trace_id.
+
+7. pytest & httpx
+   - pytest: Runs our automated tests to verify code works as expected.
+   - httpx: Lets tests call our FastAPI endpoints in memory without starting
+     a real network server.
+
+8. ruff, mypy, bandit, pip-audit, Trivy (Code Quality & Security)
+   - ruff: Ultra-fast Python linter and code formatter (keeps style clean).
+   - mypy: Strict static type checker (catches type bugs before running code).
+   - bandit: Scans Python code for common security mistakes.
+   - pip-audit: Checks requirements.txt for packages with known CVEs.
+   - Trivy: Scans the repository/containers for security vulnerabilities.
+
+9. GitHub Actions
+   Runs all of the above checks automatically in the cloud whenever you push
+   code to GitHub.
+
+--------------------------------------------------------------------------------
+4. NEXT STEP
+--------------------------------------------------------------------------------
+Phase 0 (Foundation) is complete! Next is Phase 1 (Community Reporting MVP),
+starting with TASK-011: Phone/Email OTP Authentication & JWT Service.
+================================================================================
