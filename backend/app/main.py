@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.telemetry import CorrelationIdMiddleware
+from app.modules.auth.profile import router as profile_router
 from app.modules.auth.router import router as auth_router
 
 
@@ -69,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     app.include_router(auth_router, prefix=cfg.api_v1_prefix)
+    app.include_router(profile_router, prefix=cfg.api_v1_prefix)
 
     return app
 
