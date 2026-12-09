@@ -10,6 +10,7 @@ from app.core.telemetry import CorrelationIdMiddleware
 from app.modules.auth.pdpa import router as pdpa_router
 from app.modules.auth.profile import router as profile_router
 from app.modules.auth.router import router as auth_router
+from app.modules.reports.router import router as reports_router
 
 
 class HealthResponse(BaseModel):
@@ -73,6 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router, prefix=cfg.api_v1_prefix)
     app.include_router(profile_router, prefix=cfg.api_v1_prefix)
     app.include_router(pdpa_router, prefix=cfg.api_v1_prefix)
+    app.include_router(reports_router, prefix=cfg.api_v1_prefix)
 
     return app
 

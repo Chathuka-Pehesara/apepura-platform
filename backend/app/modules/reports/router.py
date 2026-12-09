@@ -1,0 +1,91 @@
+"""FastAPI router for Citizen Report Submission & History (API-009, API-011)."""
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.core.audit import AuditService, InMemoryAuditStore
+from app.core.config import get_settings
+from app.core.rate_limit import RateLimitRule, rate_limit_dependency
+from app.core.rbac import Principal, RoleCode, require_roles
+from app.modules.geo.service import (
+    AdminBoundaryHit,
+    GeoOutOfBoundsError,
+    GeoService,
+    InMemoryGeoRepository,
+)
+from app.modules.reports.schemas import (
+    MyReportSummary,
+    ReportCreatedResponse,
+    ReportCreatePayload,
+)
+from app.modules.reports.service import (
+    InMemoryEventPublisher,
+    InMemoryReportRepository,
+    ReportService,
+)
+
+router = APIRouter(prefix="/reports", tags=["Reports"])
+
+_REPORT_RATE_LIMIT = RateLimitRule(name="report_submit", capacity=10, refill_per_second=0.2)
+_REPORTER_GUARD = require_roles(
+    RoleCode.CITIZEN,
+    RoleCode.CONTRIBUTOR,
+    RoleCode.MODERATOR,
+    RoleCode.VERIFIED_REP,
+)
+_default_repo = InMemoryReportRepository()
+_default_audit = AuditService(store=InMemoryAuditStore())
+_default_publisher = InMemoryEventPublisher()
+_default_geo_repo = InMemoryGeoRepository(
+    regions=[
+        (
+            (5.85, 9.90, 79.50, 81.95),
+            AdminBoundaryHit(adm_level=1, pcode="LK1", name_en="Western"),
+        )
+    ]
+)
+
+
+def get_report_service() -> ReportService:
+    """Dependency providing ReportService configured from Settings."""
+    cfg = get_settings()
+    return ReportService(
+        repo=_default_repo,
+        geo_service=GeoService(repo=_default_geo_repo, country_code=cfg.country_code),
+        audit_service=_default_audit,
+        event_publisher=_default_publisher,
+        ai_enabled=cfg.ai_enabled,
+    )
+
+
+@router.post(
+    "",
+    response_model=ReportCreatedResponse,
+    status_code=201,
+    summary="Submit Citizen Report (API-009)",
+    dependencies=[Depends(rate_limit_dependency(_REPORT_RATE_LIMIT))],
+)
+async def submit_report(
+    payload: ReportCreatePayload,
+    principal: Principal = Depends(_REPORTER_GUARD),  # noqa: B008
+    service: ReportService = Depends(get_report_service),  # noqa: B008
+) -> ReportCreatedResponse:
+    """Persist DB-005 + initial DB-006 idempotently with deterministic geo."""
+    assert principal.user_id is not None
+    try:
+        return service.submit_report(reporter_id=principal.user_id, payload=payload)
+    except GeoOutOfBoundsError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get(
+    "/mine",
+    response_model=list[MyReportSummary],
+    summary="List My Submitted Reports (API-011)",
+)
+async def list_my_reports(
+    principal: Principal = Depends(_REPORTER_GUARD),  # noqa: B008
+    service: ReportService = Depends(get_report_service),  # noqa: B008
+) -> list[MyReportSummary]:
+    """Return reports submitted by the authenticated citizen."""
+    assert principal.user_id is not None
+    return service.list_my_reports(principal.user_id)
