@@ -4,6 +4,18 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.core.audit import AuditService, InMemoryAuditStore
+from app.core.rbac import Principal, RoleCode, require_roles
+from app.modules.incidents.fsm import (
+    IncidentStateMachine,
+    IncidentStatus,
+    InvalidTransitionError,
+    MergeIncidentPayload,
+    ReopenIncidentPayload,
+    ResolutionGateError,
+    StatusTransitionPayload,
+    TransitionResult,
+)
 from app.modules.incidents.schemas import (
     IncidentDetailResponse,
     IncidentTimelineEvent,
@@ -18,6 +30,21 @@ from app.modules.incidents.service import (
 
 router = APIRouter(prefix="/incidents", tags=["Incidents"])
 _default_read_repo = InMemoryIncidentReadRepository()
+_default_fsm = IncidentStateMachine(audit=AuditService(store=InMemoryAuditStore()))
+_STATUS_GUARD = require_roles(
+    RoleCode.MODERATOR,
+    RoleCode.AUTHORITY_REP,
+    RoleCode.SUPPORT_ADMIN,
+    RoleCode.SUPER_ADMIN,
+)
+_MERGE_GUARD = require_roles(RoleCode.MODERATOR, RoleCode.SUPPORT_ADMIN, RoleCode.SUPER_ADMIN)
+_REOPEN_GUARD = require_roles(
+    RoleCode.CITIZEN,
+    RoleCode.CONTRIBUTOR,
+    RoleCode.MODERATOR,
+    RoleCode.VERIFIED_REP,
+    RoleCode.SUPPORT_ADMIN,
+)
 
 
 def get_incident_read_service() -> IncidentReadService:
@@ -97,3 +124,85 @@ async def get_incident_timeline(
         return service.get_timeline(incident_id)
     except IncidentNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.patch(
+    "/{incident_id}/status",
+    response_model=TransitionResult,
+    summary="Transition Incident Status (API-016)",
+)
+async def transition_incident_status(
+    incident_id: uuid.UUID,
+    payload: StatusTransitionPayload,
+    principal: Principal = Depends(_STATUS_GUARD),  # noqa: B008
+    service: IncidentReadService = Depends(get_incident_read_service),  # noqa: B008
+) -> TransitionResult:
+    """Enforce state machine and RESOLVED verification gate (FR-032, FR-035)."""
+    try:
+        detail = service.get_detail(incident_id)
+        return _default_fsm.transition(
+            incident_id=incident_id,
+            current_status=IncidentStatus(detail.status),
+            target_status=payload.target_status,
+            actor_id=str(principal.user_id),
+            has_post_repair_evidence=payload.has_post_repair_evidence,
+            has_human_verification=payload.has_human_verification,
+            reason=payload.reason,
+        )
+    except IncidentNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (InvalidTransitionError, ResolutionGateError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post(
+    "/{incident_id}/merge",
+    response_model=TransitionResult,
+    summary="Merge Duplicate Incident (API-017)",
+)
+async def merge_incident(
+    incident_id: uuid.UUID,
+    payload: MergeIncidentPayload,
+    principal: Principal = Depends(_MERGE_GUARD),  # noqa: B008
+    service: IncidentReadService = Depends(get_incident_read_service),  # noqa: B008
+) -> TransitionResult:
+    """Mark incident as DUPLICATE of parent_incident_id."""
+    try:
+        detail = service.get_detail(incident_id)
+        return _default_fsm.merge_into_parent(
+            incident_id=incident_id,
+            current_status=IncidentStatus(detail.status),
+            parent_incident_id=payload.parent_incident_id,
+            actor_id=str(principal.user_id),
+            reason=payload.reason,
+        )
+    except IncidentNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except InvalidTransitionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post(
+    "/{incident_id}/reopen",
+    response_model=TransitionResult,
+    summary="Reopen Resolved Incident (API-018)",
+)
+async def reopen_incident(
+    incident_id: uuid.UUID,
+    payload: ReopenIncidentPayload,
+    principal: Principal = Depends(_REOPEN_GUARD),  # noqa: B008
+    service: IncidentReadService = Depends(get_incident_read_service),  # noqa: B008
+) -> TransitionResult:
+    """Reopen a RESOLVED incident with reason (FR-036)."""
+    try:
+        detail = service.get_detail(incident_id)
+        return _default_fsm.reopen(
+            incident_id=incident_id,
+            current_status=IncidentStatus(detail.status),
+            actor_id=str(principal.user_id),
+            reason=payload.reason,
+        )
+    except IncidentNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except InvalidTransitionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
