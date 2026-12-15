@@ -1,0 +1,40 @@
+export type Locale = "en" | "si" | "ta";
+
+export const MESSAGES: Record<Locale, Record<string, string>> = {
+  en: {
+    appTitle: "Reality to Resolution",
+    tagline: "Community-powered road hazard reporting & resolution tracking",
+    reportIssue: "Report Issue",
+    myReports: "My Reports",
+    adminConsole: "Admin Console",
+    nearbyTitle: "Nearby Open Incidents",
+    submitReport: "Submit Report",
+    confirmIssue: "Confirm Still Present",
+    loadingMap: "Loading Sri Lanka hazard map...",
+    noIncidents: "No incidents in this area yet.",
+  },
+  si: {
+    appTitle: "Reality to Resolution",
+    tagline: "ප්‍රජා බලයෙන් මාර්ග ගැටළු වාර්තා කිරීම සහ විසඳුම් නිරීක්ෂණය",
+    reportIssue: "ගැටළුවක් වාර්තා කරන්න",
+    myReports: "මගේ වාර්තා",
+    adminConsole: "පරිපාලන පුවරුව",
+    nearbyTitle: "ආසන්න විවෘත සිදුවීම්",
+    submitReport: "වාර්තාව ඉදිරිපත් කරන්න",
+    confirmIssue: "තවමත් පවතින බව තහවුරු කරන්න",
+    loadingMap: "ශ්‍රී ලංකා මාර්ග සිතියම පූරණය වෙමින්...",
+    noIncidents: "මෙම ප්‍රදේශයේ තවමත් සිදුවීම් නොමැත.",
+  },
+  ta: {
+    appTitle: "Reality to Resolution",
+    tagline: "சமூக பங்களிப்புடன் சாலை பிரச்சினைகள் மற்றும் தீர்வு கண்காணிப்பு",
+    reportIssue: "பிரச்சினையைப் புகாரளிக்கவும்",
+    myReports: "எனது புகார்கள்",
+    adminConsole: "நிர்வாகப் பலகம்",
+    nearbyTitle: "அருகிலுள்ள திறந்த நிகழ்வுகள்",
+    submitReport: "புகாரைச் சமர்ப்பிக்கவும்",
+    confirmIssue: "இன்னும் உள்ளது என உறுதிப்படுத்தவும்",
+    loadingMap: "இலங்கை சாலை வரைபடம் ஏற்றப்படுகிறது...",
+    noIncidents: "இந்தப் பகுதியில் இன்னும் நிகழ்வுகள் இல்லை.",
+  },
+};
