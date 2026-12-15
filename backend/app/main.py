@@ -12,6 +12,7 @@ from app.modules.auth.profile import router as profile_router
 from app.modules.auth.router import router as auth_router
 from app.modules.community.router import router as community_router
 from app.modules.incidents.router import router as incidents_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.reports.media import router as media_router
 from app.modules.reports.router import router as reports_router
 
@@ -81,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(media_router, prefix=cfg.api_v1_prefix)
     app.include_router(incidents_router, prefix=cfg.api_v1_prefix)
     app.include_router(community_router, prefix=cfg.api_v1_prefix)
+    app.include_router(notifications_router, prefix=cfg.api_v1_prefix)
 
     return app
 
