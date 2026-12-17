@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 import type { PublicIncidentPin } from "@/lib/api";
 
 interface MapViewProps {
@@ -10,10 +11,48 @@ interface MapViewProps {
   zoom?: number;
 }
 
+const SATELLITE_HYBRID_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {
+    "esri-satellite": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      attribution: "Tiles © Esri",
+    },
+    "esri-labels": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      attribution: "© Esri",
+    },
+  },
+  layers: [
+    {
+      id: "satellite-layer",
+      type: "raster",
+      source: "esri-satellite",
+      minzoom: 0,
+      maxzoom: 19,
+    },
+    {
+      id: "labels-layer",
+      type: "raster",
+      source: "esri-labels",
+      minzoom: 0,
+      maxzoom: 19,
+    },
+  ],
+};
+
 export function MapView({
   incidents,
-  center = [79.8612, 6.9271],
-  zoom = 12,
+  center = [80.7, 7.87],
+  zoom = 7.2,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -21,13 +60,15 @@ export function MapView({
     if (!containerRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: "https://demotiles.maplibre.org/style.json",
+      style: SATELLITE_HYBRID_STYLE,
       center,
       zoom,
     });
 
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+
     incidents.forEach((inc) => {
-      new maplibregl.Marker()
+      new maplibregl.Marker({ color: inc.status === "RESOLVED" ? "#15803d" : "#dc2626" })
         .setLngLat([inc.lng, inc.lat])
         .setPopup(
           new maplibregl.Popup().setText(
@@ -43,7 +84,7 @@ export function MapView({
   return (
     <div
       ref={containerRef}
-      style={{ width: "100%", height: "480px", borderRadius: "12px", overflow: "hidden" }}
+      style={{ width: "100%", height: "520px", borderRadius: "12px", overflow: "hidden" }}
     />
   );
 }

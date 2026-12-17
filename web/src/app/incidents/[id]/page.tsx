@@ -39,19 +39,22 @@ export default function IncidentDetailPage() {
   }
 
   return (
-    <main style={{ maxWidth: "760px", margin: "0 auto", padding: "24px" }}>
-      <h1>{detail.reference_code}</h1>
+    <main className="animate-in" style={{ maxWidth: "760px", margin: "0 auto", padding: "24px" }}>
+      <div className="card">
+      <h1 style={{ marginTop: 0 }}>{detail.reference_code}</h1>
       <p>
-        Status: <strong>{detail.status}</strong> | Severity: <strong>{detail.severity}</strong> |
-        Reliability Score: <strong>{detail.reliability_score}/100</strong>
+        Status: <span className="badge">{detail.status}</span> | Severity:{" "}
+        <span className="badge">{detail.severity}</span> | Reliability Score:{" "}
+        <strong>{detail.reliability_score}/100</strong>
       </p>
       <p>
         Road: {detail.road_name ?? "Unmapped"} | DSD: {detail.adm3_pcode ?? "Pending"}
       </p>
-      <button type="button" onClick={confirmStillPresent}>
+      <button type="button" className="btn-primary" onClick={confirmStillPresent}>
         Confirm Still Present
       </button>
-      {confirmMsg && <p>{confirmMsg}</p>}
+      {confirmMsg && <p style={{ marginTop: "10px" }}>{confirmMsg}</p>}
+      </div>
     </main>
   );
 }

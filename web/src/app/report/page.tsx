@@ -51,9 +51,10 @@ export default function ReportWizardPage() {
   }
 
   return (
-    <main style={{ maxWidth: "680px", margin: "0 auto", padding: "24px" }}>
-      <h1>Report a Road Hazard</h1>
-      <form onSubmit={handleSubmit} style={{ display: "grid", gap: "12px" }}>
+    <main className="animate-in" style={{ maxWidth: "680px", margin: "0 auto", padding: "24px" }}>
+      <div className="card">
+        <h1 style={{ marginTop: 0 }}>Report a Road Hazard</h1>
+        <form onSubmit={handleSubmit} style={{ display: "grid", gap: "14px" }}>
         <label>
           Latitude
           <input
@@ -105,9 +106,12 @@ export default function ReportWizardPage() {
           />
         </label>
 
-        <button type="submit">Submit Report</button>
+        <button type="submit" className="btn-primary">
+          Submit Report
+        </button>
       </form>
-      {statusMsg && <p>{statusMsg}</p>}
+      {statusMsg && <p className="badge" style={{ marginTop: "12px" }}>{statusMsg}</p>}
+      </div>
     </main>
   );
 }

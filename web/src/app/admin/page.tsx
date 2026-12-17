@@ -23,8 +23,9 @@ export default function AdminConsolePage() {
   }
 
   return (
-    <main style={{ maxWidth: "1000px", margin: "0 auto", padding: "24px" }}>
-      <h1>Admin &amp; Moderation Console (MVP)</h1>
+    <main className="animate-in" style={{ maxWidth: "1000px", margin: "0 auto", padding: "24px" }}>
+      <div className="card">
+      <h1 style={{ marginTop: 0 }}>Admin &amp; Moderation Console (MVP)</h1>
       <p style={{ color: "#555" }}>
         Manual triage, duplicate management, and moderation queue (operates 100% with AI disabled).
       </p>
@@ -59,6 +60,7 @@ export default function AdminConsolePage() {
           ))}
         </tbody>
       </table>
+      </div>
     </main>
   );
 }
