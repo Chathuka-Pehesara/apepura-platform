@@ -11,9 +11,10 @@ for p in (str(ROOT_DIR), str(BACKEND_DIR)):
     if p not in sys.path:
         sys.path.append(p)
 
-from app.modules.geo.service import AdminBoundaryHit, GeoService, InMemoryGeoRepository  # noqa: E402
 from mcp_servers.common.auth import McpAuthError, McpServiceAuth  # noqa: E402
 from mcp_servers.geo_mcp.server import GeoMcpServer  # noqa: E402
+
+from app.modules.geo.service import AdminBoundaryHit, GeoService, InMemoryGeoRepository  # noqa: E402
 
 
 def test_geo_mcp_tools_enforce_auth_and_return_adm_pcodes() -> None:
