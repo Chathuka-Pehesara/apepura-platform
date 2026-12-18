@@ -51,9 +51,10 @@ body {
 }
 
 .header-inner {
-  max-width: 1240px;
+  max-width: 1480px;
+  width: 100%;
   margin: 0 auto;
-  padding: 10px 24px;
+  padding: 10px 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -139,9 +140,10 @@ body {
 }
 
 .page-container {
-  max-width: 1240px;
+  max-width: 1480px;
+  width: 100%;
   margin: 0 auto;
-  padding: 20px 24px 36px;
+  padding: 20px 32px 36px;
 }
 
 .hero-banner {
@@ -166,7 +168,8 @@ body {
 }
 
 .hero-inner {
-  max-width: 1240px;
+  max-width: 1480px;
+  width: 100%;
   margin: 0 auto;
   padding-left: 16px;
   border-left: 4px solid var(--primary);
