@@ -1,0 +1,8 @@
+[
+  {"id": "eval-1", "lang": "en", "text": "Deep pothole on Galle Road", "expected_sub_category": "ROAD_POTHOLE"},
+  {"id": "eval-2", "lang": "si", "text": "පාරේ ලොකු වළක් ඇත", "expected_sub_category": "ROAD_POTHOLE"},
+  {"id": "eval-3", "lang": "ta", "text": "மெயின் ரோட்டில் பெரிய குழி", "expected_sub_category": "ROAD_POTHOLE"},
+  {"id": "eval-4", "lang": "en", "text": "Blocked drain causing flooding", "expected_sub_category": "ROAD_FLOODING"},
+  {"id": "eval-5", "lang": "si", "text": "පාලම කැඩී ඇත", "expected_sub_category": "ROAD_BRIDGE_DAMAGE"},
+  {"id": "eval-6", "lang": "en", "text": "Broken road sign near junction", "expected_sub_category": "ROAD_SIGN_DAMAGE"}
+]
