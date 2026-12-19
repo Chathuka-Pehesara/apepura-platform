@@ -68,11 +68,17 @@ export function MapView({
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
 
     incidents.forEach((inc) => {
-      new maplibregl.Marker({ color: inc.status === "RESOLVED" ? "#15803d" : "#dc2626" })
+      const markerColor =
+        inc.status === "RESOLVED"
+          ? "#15803d"
+          : inc.status === "VERIFIED" || inc.status === "TRIAGED"
+            ? "#d97706"
+            : "#dc2626";
+      new maplibregl.Marker({ color: markerColor })
         .setLngLat([inc.lng, inc.lat])
         .setPopup(
           new maplibregl.Popup().setText(
-            `${inc.reference_code} • ${inc.severity} • ${inc.status}`
+            `${inc.reference_code} — ${inc.road_name ?? "Reported Location"} (${inc.severity}, ${inc.status})`
           )
         )
         .addTo(map);

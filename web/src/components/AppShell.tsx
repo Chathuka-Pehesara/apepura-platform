@@ -1,26 +1,73 @@
 "use client";
 
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
-import { MESSAGES, type Locale } from "@/i18n/messages";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ChevronDown,
+  ClipboardList,
+  LogIn,
+  LogOut,
+  MapPin,
+  PenSquare,
+  ShieldCheck,
+  User,
+  UserPlus,
+} from "lucide-react";
+import { useLocale, type Locale } from "@/i18n/LocaleProvider";
+import { useAuthSession } from "@/lib/auth";
 
 interface AppShellProps {
-  locale: Locale;
-  onLocaleChange: (locale: Locale) => void;
+  locale?: Locale;
+  onLocaleChange?: (locale: Locale) => void;
   children: ReactNode;
 }
 
-export function AppShell({ locale, onLocaleChange, children }: AppShellProps) {
+const ROLE_LABEL: Record<string, string> = {
+  GUEST: "Guest",
+  CITIZEN: "Citizen",
+  MODERATOR: "Moderator",
+  AUTHORITY: "Authority",
+  ADMIN: "Platform Admin",
+};
+
+export function AppShell({ onLocaleChange, children }: AppShellProps) {
   const pathname = usePathname();
-  const t = MESSAGES[locale];
+  const router = useRouter();
+  const { locale, setLocale, t } = useLocale();
+  const { user, role, isAuthenticated, isStaff, signOut } = useAuthSession();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const navItems = [
-    { href: "/", label: "Live Map", icon: "M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10zm0-8a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" },
-    { href: "/report", label: t.reportIssue, icon: "M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" },
-    { href: "/my-reports", label: t.myReports, icon: "M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 7h6m-6 4h4" },
-    { href: "/admin", label: t.adminConsole, icon: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zm-1.5-8.5 2 2 4-4" },
-  ];
+    { href: "/", label: t.nav.liveMap, icon: MapPin, visible: true },
+    { href: "/report", label: t.nav.reportIssue, icon: PenSquare, visible: true },
+    { href: "/my-reports", label: t.nav.myReports, icon: ClipboardList, visible: isAuthenticated },
+    { href: "/admin", label: t.nav.adminConsole, icon: ShieldCheck, visible: isStaff },
+  ].filter((item) => item.visible);
+
+  function handleLocaleSelect(code: Locale) {
+    setLocale(code);
+    onLocaleChange?.(code);
+  }
+
+  function handleSignOut() {
+    signOut();
+    setMenuOpen(false);
+    if (pathname === "/admin" || pathname === "/my-reports") {
+      router.push("/");
+    }
+  }
 
   return (
     <div className="app-frame">
@@ -37,6 +84,7 @@ export function AppShell({ locale, onLocaleChange, children }: AppShellProps) {
 
           <nav className="nav-group" aria-label="Primary">
             {navItems.map((item) => {
+              const Icon = item.icon;
               const active = pathname === item.href;
               return (
                 <Link
@@ -45,9 +93,7 @@ export function AppShell({ locale, onLocaleChange, children }: AppShellProps) {
                   className={active ? "nav-pill nav-pill-active" : "nav-pill"}
                   style={{ display: "inline-flex", alignItems: "center", gap: "7px" }}
                 >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d={item.icon} />
-                  </svg>
+                  <Icon size={15} />
                   {item.label}
                 </Link>
               );
@@ -60,21 +106,89 @@ export function AppShell({ locale, onLocaleChange, children }: AppShellProps) {
                 <button
                   key={code}
                   type="button"
-                  onClick={() => onLocaleChange(code)}
+                  onClick={() => handleLocaleSelect(code)}
                   className={locale === code ? "locale-btn locale-btn-active" : "locale-btn"}
                 >
                   {code === "en" ? "EN" : code === "si" ? "සිං" : "தமிழ்"}
                 </button>
               ))}
             </div>
-            <Link href="/login" className="avatar-btn" aria-label="Sign In / Profile" style={{ width: "auto", padding: "4px 10px 4px 6px", gap: "6px", display: "inline-flex", alignItems: "center" }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style={{ color: "var(--primary)" }}>
-                <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z" />
-              </svg>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </Link>
+
+            <div className="profile-menu-wrap" ref={menuRef}>
+              <button
+                type="button"
+                className="avatar-btn profile-trigger"
+                aria-label="Account menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((prev) => !prev)}
+              >
+                <span className="avatar-circle">
+                  {isAuthenticated && user ? user.name.charAt(0).toUpperCase() : <User size={15} />}
+                </span>
+                {isAuthenticated && user && (
+                  <span className="profile-trigger-name">{user.name.split(" ")[0]}</span>
+                )}
+                <ChevronDown size={13} />
+              </button>
+
+              {menuOpen && (
+                <div className="profile-dropdown" role="menu">
+                  {isAuthenticated && user ? (
+                    <>
+                      <div className="profile-dropdown-header">
+                        <strong style={{ fontSize: "0.9rem", display: "block" }}>{user.name}</strong>
+                        <span style={{ fontSize: "0.78rem", color: "var(--muted)", display: "block" }}>
+                          {user.identifier}
+                        </span>
+                        <div style={{ display: "flex", gap: "6px", marginTop: "6px", flexWrap: "wrap" }}>
+                          <span className={`role-badge role-${role.toLowerCase()}`}>
+                            {ROLE_LABEL[role] ?? role}
+                          </span>
+                          {user.isPreview && <span className="preview-chip">{t.nav.preview}</span>}
+                        </div>
+                      </div>
+                      <div className="profile-dropdown-divider" />
+                      <Link href="/my-reports" className="profile-dropdown-item" onClick={() => setMenuOpen(false)}>
+                        <ClipboardList size={15} /> {t.nav.myReportsPrivacy}
+                      </Link>
+                      {isStaff && (
+                        <Link href="/admin" className="profile-dropdown-item" onClick={() => setMenuOpen(false)}>
+                          <ShieldCheck size={15} /> {t.nav.adminConsole}
+                        </Link>
+                      )}
+                      <div className="profile-dropdown-divider" />
+                      <button type="button" className="profile-dropdown-item profile-signout" onClick={handleSignOut}>
+                        <LogOut size={15} /> {t.nav.signOut}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="profile-dropdown-header">
+                        <strong style={{ fontSize: "0.9rem", display: "block" }}>{t.nav.welcomeTitle}</strong>
+                        <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
+                          {t.nav.welcomeSub}
+                        </span>
+                      </div>
+                      <div className="profile-dropdown-divider" />
+                      <Link
+                        href="/login?tab=login"
+                        className="profile-dropdown-item"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <LogIn size={15} /> {t.nav.signIn}
+                      </Link>
+                      <Link
+                        href="/login?tab=register"
+                        className="profile-dropdown-item"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <UserPlus size={15} /> {t.nav.createAccount}
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>

@@ -16,11 +16,15 @@ export interface PublicIncidentPin {
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
 
 export async function fetchPublicIncidents(): Promise<PublicIncidentPin[]> {
-  const res = await fetch(`${API_BASE}/incidents`, { cache: "no-store" });
-  if (!res.ok) {
+  try {
+    const res = await fetch(`${API_BASE}/incidents`, { cache: "no-store" });
+    if (!res.ok) {
+      return [];
+    }
+    return (await res.json()) as PublicIncidentPin[];
+  } catch {
     return [];
   }
-  return (await res.json()) as PublicIncidentPin[];
 }
 
 export async function fetchNearbyIncidents(
@@ -28,12 +32,16 @@ export async function fetchNearbyIncidents(
   lng: number,
   radiusM = 100
 ): Promise<PublicIncidentPin[]> {
-  const res = await fetch(
-    `${API_BASE}/incidents/nearby?lat=${lat}&lng=${lng}&radius_m=${radiusM}`,
-    { cache: "no-store" }
-  );
-  if (!res.ok) {
+  try {
+    const res = await fetch(
+      `${API_BASE}/incidents/nearby?lat=${lat}&lng=${lng}&radius_m=${radiusM}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) {
+      return [];
+    }
+    return (await res.json()) as PublicIncidentPin[];
+  } catch {
     return [];
   }
-  return (await res.json()) as PublicIncidentPin[];
 }
