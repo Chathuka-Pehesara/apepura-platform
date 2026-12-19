@@ -1,66 +1,420 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  Building2,
+  CheckCircle2,
+  Layers,
+  Lock,
+  Power,
+  Server,
+  ShieldAlert,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { fetchPublicIncidents, type PublicIncidentPin } from "@/lib/api";
+import { useAuthSession } from "@/lib/auth";
+import {
+  LK_AUTHORITIES,
+  SAMPLE_INCIDENTS,
+  getStoredPreviewReports,
+  previewAuthorityRouting,
+  previewSsrfCheck,
+} from "@/lib/previewData";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
 
+type AdminTab = "queue" | "agents" | "mcp" | "authorities";
+
+const INITIAL_AGENTS = [
+  { id: "AG-001", name: "Intake & Multilingual Triage", skills: "SK-001, SK-012", enabled: true },
+  { id: "AG-002", name: "Multimodal Damage Analysis", skills: "SK-002, SK-006, SK-011", enabled: true },
+  { id: "AG-003", name: "Duplicate Detection & Clustering", skills: "SK-003, SK-004", enabled: true },
+  { id: "AG-004", name: "Authority Identification", skills: "SK-005", enabled: true },
+];
+
+const MCP_SERVERS = [
+  { id: "MCP-001", name: "Geographic Intelligence MCP", tools: "TOOL-001..004", status: "ACTIVE" },
+  { id: "MCP-002", name: "Incident Management MCP", tools: "TOOL-005..009", status: "ACTIVE" },
+  { id: "MCP-003", name: "Evidence Management MCP", tools: "TOOL-010..013", status: "ACTIVE" },
+  { id: "MCP-004", name: "Authority Directory MCP", tools: "TOOL-014..017", status: "ACTIVE" },
+  { id: "MCP-005", name: "Notification MCP", tools: "TOOL-018..021", status: "ACTIVE" },
+  { id: "MCP-008", name: "External Research MCP (SSRF Guard)", tools: "TOOL-029..032", status: "ACTIVE" },
+];
+
 export default function AdminConsolePage() {
+  const { user, isStaff, ready } = useAuthSession();
+  const { t } = useLocale();
+  const [activeTab, setActiveTab] = useState<AdminTab>("queue");
+
+  // Moderation queue
   const [incidents, setIncidents] = useState<PublicIncidentPin[]>([]);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
+  // AgentOps state
+  const [agents, setAgents] = useState(INITIAL_AGENTS);
+  const [testRoadClass, setTestRoadClass] = useState("A");
+  const [testAdm3, setTestAdm3] = useState("Colombo");
+  const [testAdm4, setTestAdm4] = useState("");
+  const [testProvince, setTestProvince] = useState("Western");
+
+  // SSRF Guard Tester
+  const [ssrfUrl, setSsrfUrl] = useState("https://rda.gov.lk/roads");
+  const [ssrfResult, setSsrfResult] = useState<{ allowed: boolean; reason: string } | null>(null);
+
   useEffect(() => {
-    void fetchPublicIncidents().then(setIncidents);
+    void fetchPublicIncidents().then((live) => {
+      const local = getStoredPreviewReports();
+      setIncidents(live.length > 0 ? [...local, ...live] : [...local, ...SAMPLE_INCIDENTS]);
+    });
   }, []);
 
   async function transitionStatus(incidentId: string, targetStatus: string) {
-    const res = await fetch(`${API_BASE}/incidents/${incidentId}/status`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target_status: targetStatus, reason: "Manual moderator triage" }),
-    });
-    setActionMsg(res.ok ? `Updated ${incidentId} -> ${targetStatus}` : "Moderator auth required.");
+    if (user?.isPreview) {
+      setIncidents((prev) =>
+        prev.map((inc) => (inc.id === incidentId ? { ...inc, status: targetStatus } : inc))
+      );
+      setActionMsg(`Preview updated ${incidentId} → ${targetStatus}`);
+      return;
+    }
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`;
+      const res = await fetch(`${API_BASE}/incidents/${incidentId}/status`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ target_status: targetStatus, reason: "Manual moderator triage" }),
+      });
+      setActionMsg(res.ok ? `Updated ${incidentId} → ${targetStatus}` : "Moderator auth required.");
+    } catch {
+      setActionMsg("Cannot reach backend API (http://localhost:8000).");
+    }
   }
 
-  return (
-    <main className="animate-in" style={{ maxWidth: "1000px", margin: "0 auto", padding: "24px" }}>
-      <div className="card">
-      <h1 style={{ marginTop: 0 }}>Admin &amp; Moderation Console (MVP)</h1>
-      <p style={{ color: "#555" }}>
-        Manual triage, duplicate management, and moderation queue (operates 100% with AI disabled).
-      </p>
-      {actionMsg && <p style={{ padding: "8px", background: "#eef2ff" }}>{actionMsg}</p>}
+  async function toggleAgent(agentId: string, nextEnabled: boolean) {
+    setAgents((prev) => prev.map((a) => (a.id === agentId ? { ...a, enabled: nextEnabled } : a)));
+    if (user?.isPreview) {
+      setActionMsg(`Preview kill-switch: ${agentId} → ${nextEnabled ? "ENABLED" : "DISABLED"}`);
+      return;
+    }
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`;
+      const res = await fetch(`${API_BASE}/agents/${agentId}/toggle`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      setActionMsg(
+        res.ok
+          ? `${agentId} kill-switch updated → ${nextEnabled ? "ENABLED" : "DISABLED"}`
+          : `Backend returned ${res.status} (Super Admin role required).`
+      );
+    } catch {
+      setActionMsg(`Updated locally (${agentId} → ${nextEnabled ? "ENABLED" : "DISABLED"}).`);
+    }
+  }
 
-      <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "16px" }}>
-        <thead>
-          <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
-            <th>Reference</th>
-            <th>Status</th>
-            <th>Severity</th>
-            <th>DSD</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {incidents.map((inc) => (
-            <tr key={inc.id} style={{ borderBottom: "1px solid #eee" }}>
-              <td>{inc.reference_code}</td>
-              <td>{inc.status}</td>
-              <td>{inc.severity}</td>
-              <td>{inc.adm3_pcode ?? "-"}</td>
-              <td style={{ display: "flex", gap: "8px", padding: "6px 0" }}>
-                <button type="button" onClick={() => transitionStatus(inc.id, "TRIAGED")}>
-                  Mark Triaged
-                </button>
-                <button type="button" onClick={() => transitionStatus(inc.id, "VERIFIED")}>
-                  Verify
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      </div>
-    </main>
+  const authorityResult = previewAuthorityRouting(testRoadClass, testAdm3, testAdm4, testProvince);
+
+  return (
+    <AppShell>
+      {!ready ? null : !isStaff ? (
+        <div style={{ maxWidth: "560px", margin: "32px auto" }}>
+          <div className="card" style={{ padding: "36px", textAlign: "center" }}>
+            <div className="kpi-icon-circle" style={{ margin: "0 auto 12px", background: "#fee2e2", color: "#b91c1c" }}>
+              <Lock size={20} />
+            </div>
+            <h1 style={{ margin: "0 0 8px", fontSize: "1.35rem" }}>Restricted Access</h1>
+            <p style={{ margin: "0 0 18px", color: "var(--muted)", fontSize: "0.9rem" }}>
+              The Admin &amp; AI Operations Console is only available to authorized Moderators,
+              Authority Representatives, and Platform Administrators.
+            </p>
+            <Link href="/login?tab=login" className="btn-primary">
+              Sign In with Authorized Account
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: "grid", gap: "18px" }}>
+          <div className="card" style={{ padding: "24px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                <span className="kpi-icon-circle" style={{ margin: 0, background: "#dcfce7", color: "#14532d" }}>
+                  <ShieldCheck size={20} />
+                </span>
+                <div>
+                  <h1 style={{ margin: 0, fontSize: "1.4rem" }}>Admin &amp; AI Verification Console</h1>
+                  <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--muted)" }}>
+                    Signed in as <strong>{user?.name}</strong> — Moderation, AgentOps, MCP SSRF Guard, and LK Authorities
+                  </p>
+                </div>
+              </div>
+              {user?.isPreview && <span className="preview-chip">UI Preview Mode</span>}
+            </div>
+
+            <div className="tab-bar" style={{ marginTop: "18px" }}>
+              <button type="button" className={activeTab === "queue" ? "tab-btn tab-btn-active" : "tab-btn"} onClick={() => setActiveTab("queue")}>
+                <ShieldAlert size={14} /> {t.admin.tabQueue}
+              </button>
+              <button type="button" className={activeTab === "agents" ? "tab-btn tab-btn-active" : "tab-btn"} onClick={() => setActiveTab("agents")}>
+                <Layers size={14} /> {t.admin.tabAgents}
+              </button>
+              <button type="button" className={activeTab === "mcp" ? "tab-btn tab-btn-active" : "tab-btn"} onClick={() => setActiveTab("mcp")}>
+                <Server size={14} /> {t.admin.tabMcp}
+              </button>
+              <button type="button" className={activeTab === "authorities" ? "tab-btn tab-btn-active" : "tab-btn"} onClick={() => setActiveTab("authorities")}>
+                <Building2 size={14} /> {t.admin.tabAuthorities}
+              </button>
+            </div>
+
+            {actionMsg && (
+              <div style={{ marginTop: "14px", padding: "10px 14px", borderRadius: "10px", background: "#f0fdf4", color: "#166534", fontSize: "0.85rem", fontWeight: 500 }}>
+                {actionMsg}
+              </div>
+            )}
+          </div>
+
+          {activeTab === "queue" && (
+            <div className="card" style={{ padding: "24px", overflowX: "auto" }}>
+              <h2 style={{ margin: "0 0 12px", fontSize: "1.1rem" }}>Incident Moderation Queue</h2>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>Road Segment</th>
+                    <th>Status</th>
+                    <th>Severity</th>
+                    <th>DSD</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {incidents.map((inc) => (
+                    <tr key={inc.id}>
+                      <td><strong>{inc.reference_code}</strong></td>
+                      <td>{inc.road_name ?? "-"}</td>
+                      <td><span className="badge">{inc.status}</span></td>
+                      <td>{inc.severity}</td>
+                      <td>{inc.adm3_pcode ?? "-"}</td>
+                      <td style={{ display: "flex", gap: "8px" }}>
+                        <button type="button" className="btn-outline" onClick={() => transitionStatus(inc.id, "TRIAGED")}>
+                          Mark Triaged
+                        </button>
+                        <button type="button" className="btn-outline" onClick={() => transitionStatus(inc.id, "VERIFIED")}>
+                          Verify
+                        </button>
+                        <button type="button" className="btn-outline" onClick={() => transitionStatus(inc.id, "RESOLVED")}>
+                          Resolve
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {activeTab === "agents" && (
+            <div style={{ display: "grid", gap: "16px", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))" }}>
+              <div className="card" style={{ padding: "24px" }}>
+                <h2 style={{ margin: "0 0 12px", fontSize: "1.1rem" }}>Agent Kill-Switches (TASK-040)</h2>
+                <div style={{ display: "grid", gap: "10px" }}>
+                  {agents.map((ag) => (
+                    <div
+                      key={ag.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "12px",
+                        border: "1px solid var(--border)",
+                        borderRadius: "12px",
+                        gap: "12px",
+                      }}
+                    >
+                      <div>
+                        <strong style={{ fontSize: "0.9rem" }}>{ag.id} — {ag.name}</strong>
+                        <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>Skills: {ag.skills}</div>
+                      </div>
+                      <button
+                        type="button"
+                        className={ag.enabled ? "btn-outline" : "btn-danger-outline"}
+                        onClick={() => toggleAgent(ag.id, !ag.enabled)}
+                      >
+                        <Power size={13} /> {ag.enabled ? "Enabled" : "Disabled"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="card" style={{ padding: "24px" }}>
+                <h2 style={{ margin: "0 0 6px", fontSize: "1.1rem" }}>Live Authority Router (AG-004 / SK-005)</h2>
+                <p style={{ margin: "0 0 14px", fontSize: "0.82rem", color: "var(--muted)" }}>
+                  Verify TASK-046 routing logic. AI proposals are always labeled <code>is_confirmed: false</code>.
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "12px" }}>
+                  <label style={{ fontSize: "0.82rem", fontWeight: 600 }}>
+                    Road Class
+                    <select
+                      value={testRoadClass}
+                      onChange={(e) => setTestRoadClass(e.target.value)}
+                      style={{ marginTop: "4px", width: "100%", padding: "8px 10px", borderRadius: "9px", border: "1px solid var(--border)", background: "#fff" }}
+                    >
+                      <option value="E">E (Expressway)</option>
+                      <option value="A">A (National)</option>
+                      <option value="B">B (Main)</option>
+                      <option value="C">C (Provincial)</option>
+                      <option value="D">D (Minor Prov.)</option>
+                      <option value="R">R (Local)</option>
+                    </select>
+                  </label>
+                  <label style={{ fontSize: "0.82rem", fontWeight: 600 }}>
+                    Province
+                    <input value={testProvince} onChange={(e) => setTestProvince(e.target.value)} style={{ marginTop: "4px" }} />
+                  </label>
+                  <label style={{ fontSize: "0.82rem", fontWeight: 600 }}>
+                    ADM3 (DSD)
+                    <input value={testAdm3} onChange={(e) => setTestAdm3(e.target.value)} style={{ marginTop: "4px" }} />
+                  </label>
+                  <label style={{ fontSize: "0.82rem", fontWeight: 600 }}>
+                    ADM4 (GN Division)
+                    <input value={testAdm4} onChange={(e) => setTestAdm4(e.target.value)} placeholder="Optional" style={{ marginTop: "4px" }} />
+                  </label>
+                </div>
+                <div style={{ padding: "14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid var(--border)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                    <strong style={{ fontSize: "0.92rem", color: "#14532d" }}>{authorityResult.authorityName}</strong>
+                    <span className="preview-chip">is_confirmed: false</span>
+                  </div>
+                  <div style={{ fontSize: "0.82rem", color: "var(--muted)", marginTop: "6px" }}>
+                    Type: <strong>{authorityResult.authorityType}</strong> &nbsp;|&nbsp; Confidence: <strong>{Math.round(authorityResult.confidence * 100)}%</strong>
+                  </div>
+                  <div style={{ fontSize: "0.8rem", color: "var(--muted)", marginTop: "4px" }}>
+                    {authorityResult.rationale}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "mcp" && (
+            <div style={{ display: "grid", gap: "16px", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))" }}>
+              <div className="card" style={{ padding: "24px" }}>
+                <h2 style={{ margin: "0 0 12px", fontSize: "1.1rem" }}>MCP Server Registry</h2>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Server</th>
+                      <th>Tools</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {MCP_SERVERS.map((s) => (
+                      <tr key={s.id}>
+                        <td><strong>{s.id}</strong> — {s.name}</td>
+                        <td><code>{s.tools}</code></td>
+                        <td><span className="role-badge role-admin">{s.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="card" style={{ padding: "24px" }}>
+                <h2 style={{ margin: "0 0 6px", fontSize: "1.1rem" }}>SSRF Allowlist Tester (MCP-008 / TASK-045)</h2>
+                <p style={{ margin: "0 0 12px", fontSize: "0.82rem", color: "var(--muted)" }}>
+                  Verify that official domains pass and private/metadata IPs are blocked.
+                </p>
+                <div style={{ display: "flex", gap: "8px", marginBottom: "10px" }}>
+                  <input
+                    value={ssrfUrl}
+                    onChange={(e) => setSsrfUrl(e.target.value)}
+                    placeholder="https://rda.gov.lk/roads"
+                    style={{ flex: 1 }}
+                  />
+                  <button type="button" className="btn-primary" onClick={() => setSsrfResult(previewSsrfCheck(ssrfUrl))}>
+                    Check URL
+                  </button>
+                </div>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "12px" }}>
+                  {[
+                    "https://rda.gov.lk/roads",
+                    "http://169.254.169.254/latest/meta-data/",
+                    "http://127.0.0.1:8080/admin",
+                    "https://evil.example.com/phish",
+                  ].map((sample) => (
+                    <button
+                      key={sample}
+                      type="button"
+                      className="btn-outline"
+                      style={{ fontSize: "0.74rem", padding: "4px 8px" }}
+                      onClick={() => {
+                        setSsrfUrl(sample);
+                        setSsrfResult(previewSsrfCheck(sample));
+                      }}
+                    >
+                      {sample}
+                    </button>
+                  ))}
+                </div>
+                {ssrfResult && (
+                  <div
+                    style={{
+                      padding: "12px",
+                      borderRadius: "10px",
+                      background: ssrfResult.allowed ? "#f0fdf4" : "#fef2f2",
+                      color: ssrfResult.allowed ? "#166534" : "#b91c1c",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      fontSize: "0.85rem",
+                    }}
+                  >
+                    {ssrfResult.allowed ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+                    <span><strong>{ssrfResult.allowed ? "ALLOWED" : "BLOCKED"}:</strong> {ssrfResult.reason}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "authorities" && (
+            <div className="card" style={{ padding: "24px", overflowX: "auto" }}>
+              <h2 style={{ margin: "0 0 12px", fontSize: "1.1rem" }}>Sri Lanka Authority Directory (TASK-042 / TASK-043)</h2>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Authority</th>
+                    <th>Tier</th>
+                    <th>Road Classes</th>
+                    <th>Coverage</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {LK_AUTHORITIES.map((a) => (
+                    <tr key={a.code}>
+                      <td><strong>{a.code}</strong></td>
+                      <td>{a.name}</td>
+                      <td>{a.tier}</td>
+                      <td><code>{a.roadClasses}</code></td>
+                      <td>{a.coverage}</td>
+                      <td><span className="role-badge role-admin">{a.status}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </AppShell>
   );
 }
