@@ -11,6 +11,7 @@ from app.modules.admin.agents import router as agent_ops_router
 from app.modules.auth.pdpa import router as pdpa_router
 from app.modules.auth.profile import router as profile_router
 from app.modules.auth.router import router as auth_router
+from app.modules.authorities.dashboard import router as authority_dashboard_router
 from app.modules.authorities.hitl import router as hitl_router
 from app.modules.community.router import router as community_router
 from app.modules.incidents.router import router as incidents_router
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(notifications_router, prefix=cfg.api_v1_prefix)
     app.include_router(agent_ops_router, prefix=cfg.api_v1_prefix)
     app.include_router(hitl_router, prefix=cfg.api_v1_prefix)
+    app.include_router(authority_dashboard_router, prefix=cfg.api_v1_prefix)
 
     return app
 
