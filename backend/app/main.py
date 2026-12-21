@@ -8,6 +8,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.telemetry import CorrelationIdMiddleware
 from app.modules.admin.agents import router as agent_ops_router
+from app.modules.admin.categories import router as categories_router
 from app.modules.auth.pdpa import router as pdpa_router
 from app.modules.auth.profile import router as profile_router
 from app.modules.auth.router import router as auth_router
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(community_router, prefix=cfg.api_v1_prefix)
     app.include_router(notifications_router, prefix=cfg.api_v1_prefix)
     app.include_router(agent_ops_router, prefix=cfg.api_v1_prefix)
+    app.include_router(categories_router, prefix=cfg.api_v1_prefix)
     app.include_router(hitl_router, prefix=cfg.api_v1_prefix)
     app.include_router(authority_dashboard_router, prefix=cfg.api_v1_prefix)
 
