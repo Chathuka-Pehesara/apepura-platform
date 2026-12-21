@@ -1,0 +1,19 @@
+{
+  "code": "STREETLIGHT_ELECTRICITY",
+  "display_name": "Streetlights & Public Electricity",
+  "description": "Broken streetlights, exposed wires, and dark pedestrian crossings.",
+  "active": false,
+  "fields": [
+    {
+      "name": "pole_number",
+      "field_type": "string",
+      "required": false
+    },
+    {
+      "name": "hazard_level",
+      "field_type": "enum",
+      "required": true,
+      "enum_values": ["OUTAGE", "FLICKERING", "EXPOSED_WIRING", "DAMAGED_POLE"]
+    }
+  ]
+}

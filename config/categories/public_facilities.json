@@ -1,0 +1,19 @@
+{
+  "code": "PUBLIC_FACILITIES",
+  "display_name": "Public Facility Maintenance",
+  "description": "Damaged bus shelters, public toilets, parks, and community buildings.",
+  "active": false,
+  "fields": [
+    {
+      "name": "facility_type",
+      "field_type": "enum",
+      "required": true,
+      "enum_values": ["BUS_SHELTER", "PUBLIC_TOILET", "PARK", "FOOTBRIDGE", "COMMUNITY_HALL"]
+    },
+    {
+      "name": "accessible_hazard",
+      "field_type": "boolean",
+      "required": false
+    }
+  ]
+}

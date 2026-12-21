@@ -1,0 +1,19 @@
+{
+  "code": "ENVIRONMENTAL_ISSUES",
+  "display_name": "Environmental Issues",
+  "description": "Waterway pollution, unauthorized tree felling, and air/noise hazards.",
+  "active": false,
+  "fields": [
+    {
+      "name": "env_type",
+      "field_type": "enum",
+      "required": true,
+      "enum_values": ["WATER_POLLUTION", "ILLEGAL_BURNING", "DEFORESTATION", "NOISE"]
+    },
+    {
+      "name": "near_water_body",
+      "field_type": "boolean",
+      "required": false
+    }
+  ]
+}
