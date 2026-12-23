@@ -1,11 +1,27 @@
 import type { ReactNode } from "react";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Noto_Sans_Sinhala, Noto_Sans_Tamil, Plus_Jakarta_Sans } from "next/font/google";
 import { LocaleProvider } from "@/i18n/LocaleProvider";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-en",
+  display: "swap",
+});
+
+const notoSansSinhala = Noto_Sans_Sinhala({
+  subsets: ["sinhala"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-si",
+  display: "swap",
+});
+
+const notoSansTamil = Noto_Sans_Tamil({
+  subsets: ["tamil"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-ta",
+  display: "swap",
 });
 
 export const metadata = {
@@ -18,8 +34,11 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className={jakarta.className}>
+    <html
+      lang="en"
+      className={`${plusJakartaSans.variable} ${notoSansSinhala.variable} ${notoSansTamil.variable}`}
+    >
+      <body>
         <LocaleProvider>{children}</LocaleProvider>
       </body>
     </html>
