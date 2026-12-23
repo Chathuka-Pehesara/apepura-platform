@@ -69,13 +69,17 @@ class SmsGatewayAdapter(Protocol):
 
 
 class ConsoleSmsAdapter:
-    """Development/test SMS adapter capturing sent OTPs in memory."""
+    """Development/test OTP adapter capturing messages and printing them to the terminal."""
 
     def __init__(self) -> None:
         self.sent_messages: list[tuple[str, str, str]] = []
 
     def send_otp(self, phone_e164: str, code: str, lang: str) -> None:
         self.sent_messages.append((phone_e164, code, lang))
+        print(
+            f"\n[ApePura DEV OTP] Recipient: {phone_e164} | Code: {code} | Lang: {lang}\n",
+            flush=True,
+        )
 
 
 @dataclass
