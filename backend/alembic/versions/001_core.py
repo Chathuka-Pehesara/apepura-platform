@@ -9,7 +9,6 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
-from app.core.audit import AUDIT_IMMUTABILITY_SQL
 
 revision: str = "001_core"
 down_revision: str | None = None
@@ -110,7 +109,25 @@ def upgrade() -> None:
     op.create_index("ix_audit_logs_correlation_id", "audit_logs", ["correlation_id"])
     op.create_index("ix_audit_logs_entity", "audit_logs", ["entity_type", "entity_id"])
 
-    op.execute(AUDIT_IMMUTABILITY_SQL)
+    op.execute("REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_logs FROM PUBLIC")
+    op.execute(
+        """
+        CREATE OR REPLACE FUNCTION prevent_audit_log_mutation()
+        RETURNS trigger AS $$
+        BEGIN
+            RAISE EXCEPTION 'audit_logs is append-only; UPDATE and DELETE are prohibited (SEC-018)';
+        END;
+        $$ LANGUAGE plpgsql
+        """
+    )
+    op.execute("DROP TRIGGER IF EXISTS trg_audit_logs_immutable ON audit_logs")
+    op.execute(
+        """
+        CREATE TRIGGER trg_audit_logs_immutable
+        BEFORE UPDATE OR DELETE ON audit_logs
+        FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation()
+        """
+    )
 
 
 def downgrade() -> None:
