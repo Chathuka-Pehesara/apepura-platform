@@ -95,37 +95,58 @@ export default function HomePage() {
       </section>
 
       <section className="bento-grid">
-        <div className="card map-shell">
-          <div className="map-overlay-top">
-            <div className="map-search-wrap">
-              <Search size={15} color="#64748b" />
-              <input
-                type="search"
-                className="map-search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t.home.searchPlaceholder}
-                aria-label={t.home.searchPlaceholder}
-              />
+        <div className="bento-left-col">
+          <div className="card map-shell">
+            <div className="map-overlay-top">
+              <div className="map-search-wrap">
+                <Search size={15} color="#64748b" />
+                <input
+                  type="search"
+                  className="map-search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.home.searchPlaceholder}
+                  aria-label={t.home.searchPlaceholder}
+                />
+              </div>
+              {[
+                { key: "All", label: t.home.filterAll, icon: null },
+                { key: "Road Damage", label: t.home.filterRoad, icon: <AlertTriangle size={13} color="#d97706" /> },
+                { key: "Flooding", label: t.home.filterFlood, icon: <Droplets size={13} color="#2563eb" /> },
+                { key: "Other", label: t.home.filterOther, icon: <Tag size={13} /> },
+              ].map((pill) => (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => setFilter(pill.key)}
+                  className={filter === pill.key ? "filter-pill filter-pill-active" : "filter-pill"}
+                >
+                  {pill.icon}
+                  {pill.label}
+                </button>
+              ))}
             </div>
-            {[
-              { key: "All", label: t.home.filterAll, icon: null },
-              { key: "Road Damage", label: t.home.filterRoad, icon: <AlertTriangle size={13} color="#d97706" /> },
-              { key: "Flooding", label: t.home.filterFlood, icon: <Droplets size={13} color="#2563eb" /> },
-              { key: "Other", label: t.home.filterOther, icon: <Tag size={13} /> },
-            ].map((pill) => (
-              <button
-                key={pill.key}
-                type="button"
-                onClick={() => setFilter(pill.key)}
-                className={filter === pill.key ? "filter-pill filter-pill-active" : "filter-pill"}
-              >
-                {pill.icon}
-                {pill.label}
-              </button>
-            ))}
+            <MapView incidents={filteredIncidents} />
           </div>
-          <MapView incidents={filteredIncidents} />
+
+          <div className="cta-card-modern">
+            <div style={{ display: "flex", alignItems: "center", gap: "14px", minWidth: 0 }}>
+              <span className="cta-icon-glass">
+                <HeartHandshake size={23} strokeWidth={2.2} />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <strong style={{ display: "block", fontSize: "1.05rem", fontWeight: 800, letterSpacing: "-0.01em" }}>
+                  {t.home.ctaTitle}
+                </strong>
+                <span style={{ fontSize: "0.86rem", color: "#64748b" }}>
+                  {t.home.ctaSub}
+                </span>
+              </div>
+            </div>
+            <Link href="/report" className="cta-btn-white">
+              {t.home.getStarted} <ArrowRight size={15} />
+            </Link>
+          </div>
         </div>
 
         <aside style={{ display: "grid", gap: "16px", alignContent: "start" }}>
@@ -247,7 +268,7 @@ export default function HomePage() {
                       key={inc.id}
                       href={`/incidents/${inc.id}`}
                       className="incident-row-card"
-                      style={{ borderLeftColor: s.fg }}
+                      style={{ ["--stripe-color" as string]: s.fg }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
                         <span className={`icon-squircle icon-squircle-sm ${iconClass}`}>
@@ -282,20 +303,6 @@ export default function HomePage() {
             )}
           </div>
 
-          <div className="community-banner">
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <div style={{ width: "44px", height: "44px", borderRadius: "12px", background: "rgba(20, 83, 45, 0.12)", display: "grid", placeItems: "center", flexShrink: 0 }}>
-                <HeartHandshake size={24} color="#14532d" />
-              </div>
-              <div>
-                <strong style={{ display: "block", fontSize: "0.95rem" }}>{t.home.ctaTitle}</strong>
-                <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>{t.home.ctaSub}</span>
-              </div>
-            </div>
-            <Link href="/report" className="btn-primary">
-              {t.home.getStarted} <ArrowRight size={15} />
-            </Link>
-          </div>
         </aside>
       </section>
     </AppShell>
