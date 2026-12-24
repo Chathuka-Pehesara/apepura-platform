@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Clock,
   Download,
@@ -14,31 +16,121 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useLocale } from "@/i18n/LocaleProvider";
-import { useAuthSession } from "@/lib/auth";
+import { saveSession, useAuthSession } from "@/lib/auth";
 import { SAMPLE_INCIDENTS, getStoredPreviewReports } from "@/lib/previewData";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
+const PAGE_SIZE = 5;
+
+interface MyReportRow {
+  id: string;
+  reference_code: string;
+  label: string;
+  status: string;
+  created_at: string;
+  severity?: string;
+}
+
+interface BackendMyReport {
+  report_id: string;
+  incident_id: string;
+  reference_code: string;
+  category_code: string;
+  status: string;
+  created_at: string;
+}
 
 export default function MyReportsAndPrivacyPage() {
   const { user, isAuthenticated } = useAuthSession();
   const { t } = useLocale();
+  const [rows, setRows] = useState<MyReportRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
   const [pdpaStatus, setPdpaStatus] = useState<string | null>(null);
-  const [savedReports, setSavedReports] = useState(() => getStoredPreviewReports());
+  const userId = user?.id;
+  const accessToken = user?.accessToken;
+  const isPreview = user?.isPreview ?? false;
 
   useEffect(() => {
-    const sync = () => setSavedReports(getStoredPreviewReports());
-    sync();
-    window.addEventListener("apepura-reports-change", sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener("apepura-reports-change", sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
+    if (!isAuthenticated || !user) {
+      setRows([]);
+      return;
+    }
 
-  const myItems = [...savedReports, ...SAMPLE_INCIDENTS.slice(0, 3)];
-  const verifiedCount = myItems.filter((i) => i.status === "VERIFIED" || i.status === "RESOLVED").length;
-  const openCount = myItems.length - verifiedCount;
+    if (user.isPreview || !user.accessToken) {
+      const local = getStoredPreviewReports().map((r) => ({
+        id: r.id,
+        reference_code: r.reference_code,
+        label: r.road_name ?? r.category_code,
+        status: r.status,
+        severity: r.severity,
+        created_at: r.created_at,
+      }));
+      const demo = SAMPLE_INCIDENTS.slice(0, 3).map((r) => ({
+        id: r.id,
+        reference_code: r.reference_code,
+        label: r.road_name ?? r.category_code,
+        status: r.status,
+        severity: r.severity,
+        created_at: r.created_at,
+      }));
+      setRows([...local, ...demo]);
+      setLoadError(null);
+      setPage(1);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    fetch(`${API_BASE}/reports/mine`, {
+      headers: { Authorization: `Bearer ${user.accessToken}` },
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.status === 401) {
+          saveSession(null);
+          setLoadError("Your session expired. Please sign in again.");
+          return;
+        }
+        if (!res.ok) {
+          setLoadError("Could not load your reports right now.");
+          return;
+        }
+        const data = (await res.json()) as BackendMyReport[];
+        const mapped: MyReportRow[] = data
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+          .map((item) => ({
+            id: item.report_id,
+            reference_code: item.reference_code,
+            label: item.category_code.replaceAll("_", " "),
+            status: item.status,
+            created_at: item.created_at,
+          }));
+        setRows(mapped);
+        setPage(1);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError("Could not connect to the backend service.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, userId, accessToken, isPreview]);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * PAGE_SIZE;
+  const pagedRows = rows.slice(startIdx, startIdx + PAGE_SIZE);
+
+  const verifiedCount = rows.filter((i) => i.status === "VERIFIED" || i.status === "RESOLVED").length;
+  const openCount = rows.length - verifiedCount;
 
   async function triggerPdpa(endpoint: "pdpa-export" | "pdpa-erasure") {
     if (!isAuthenticated) {
@@ -94,10 +186,10 @@ export default function MyReportsAndPrivacyPage() {
           >
             <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
               <span
-                className="kpi-icon-circle"
-                style={{ width: "44px", height: "44px", margin: 0, background: "#dcfce7", color: "#14532d" }}
+                className="icon-squircle icon-green"
+                style={{ width: "44px", height: "44px" }}
               >
-                <ClipboardList size={22} />
+                <ClipboardList size={20} />
               </span>
               <div>
                 <h1 style={{ margin: 0, fontSize: "1.5rem" }}>{t.myReports.title}</h1>
@@ -115,74 +207,129 @@ export default function MyReportsAndPrivacyPage() {
           </div>
 
           {/* Stats Strip */}
-          <div className="myreports-stats">
-            <div className="kpi-card">
-              <div className="kpi-icon-circle" style={{ background: "#e0f2fe", color: "#0369a1" }}>
+          <div className="metric-grid-4">
+            <div className="metric-card">
+              <span className="icon-squircle icon-blue">
                 <ClipboardList size={18} />
+              </span>
+              <div>
+                <div className="metric-value">{rows.length}</div>
+                <div className="metric-label">Submitted Reports</div>
               </div>
-              <div className="kpi-value">{myItems.length}</div>
-              <div className="kpi-label">Submitted Reports</div>
             </div>
-            <div className="kpi-card">
-              <div className="kpi-icon-circle" style={{ background: "#dcfce7", color: "#15803d" }}>
+            <div className="metric-card">
+              <span className="icon-squircle icon-green">
                 <CheckCircle2 size={18} />
+              </span>
+              <div>
+                <div className="metric-value">{verifiedCount}</div>
+                <div className="metric-label">Verified</div>
               </div>
-              <div className="kpi-value">{verifiedCount}</div>
-              <div className="kpi-label">Verified</div>
             </div>
-            <div className="kpi-card">
-              <div className="kpi-icon-circle" style={{ background: "#fef3c7", color: "#92400e" }}>
+            <div className="metric-card">
+              <span className="icon-squircle icon-amber">
                 <Clock size={18} />
+              </span>
+              <div>
+                <div className="metric-value">{openCount}</div>
+                <div className="metric-label">In Progress</div>
               </div>
-              <div className="kpi-value">{openCount}</div>
-              <div className="kpi-label">In Progress</div>
             </div>
-            <div className="kpi-card">
-              <div className="kpi-icon-circle" style={{ background: "#ede9fe", color: "#6d28d9" }}>
+            <div className="metric-card">
+              <span className="icon-squircle icon-violet">
                 <ShieldCheck size={18} />
+              </span>
+              <div>
+                <div className="metric-value">Private</div>
+                <div className="metric-label">Account Visibility</div>
               </div>
-              <div className="kpi-value">Private</div>
-              <div className="kpi-label">Account Visibility</div>
             </div>
           </div>
 
           {/* Main 2-Column Content */}
           <div className="myreports-layout">
-            <div className="card" style={{ padding: "24px", overflowX: "auto" }}>
-              <h2 style={{ margin: "0 0 14px", fontSize: "1.1rem" }}>Recent Reports</h2>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Reference</th>
-                    <th>Location</th>
-                    <th>Severity</th>
-                    <th>Status</th>
-                    <th>Confidence</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {myItems.map((inc) => (
-                    <tr key={inc.id}>
-                      <td><strong>{inc.reference_code}</strong></td>
-                      <td>{inc.road_name}</td>
-                      <td>
-                        <span style={{ padding: "2px 8px", borderRadius: "6px", background: "#f1f5f9", fontSize: "0.78rem", fontWeight: 600 }}>
-                          {inc.severity}
-                        </span>
-                      </td>
-                      <td><span className="badge">{inc.status}</span></td>
-                      <td>{Math.round(inc.reliability_score * 100)}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="card" style={{ padding: "24px", overflowX: "auto", display: "grid", gap: "16px" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                <h2 style={{ margin: 0, fontSize: "1.1rem" }}>Your Submitted Reports</h2>
+                <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                  Showing {rows.length === 0 ? 0 : startIdx + 1}–{Math.min(startIdx + PAGE_SIZE, rows.length)} of {rows.length}
+                </span>
+              </div>
+
+              {loading ? (
+                <div style={{ padding: "24px", textAlign: "center", color: "var(--muted)", fontSize: "0.9rem" }}>
+                  Loading your reports...
+                </div>
+              ) : loadError ? (
+                <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#fef2f2", color: "#991b1b", fontSize: "0.88rem" }}>
+                  {loadError}
+                </div>
+              ) : rows.length === 0 ? (
+                <div style={{ padding: "28px 18px", textAlign: "center", borderRadius: "14px", background: "#f8fafc", border: "1px dashed #cbd5e1", display: "grid", gap: "10px", justifyItems: "center" }}>
+                  <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.9rem" }}>
+                    You have not submitted any reports yet.
+                  </p>
+                  <Link href="/report" className="btn-primary">
+                    <PenSquare size={14} /> {t.nav.reportIssue}
+                  </Link>
+                </div>
+              ) : (
+                <>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Reference</th>
+                        <th>Category / Location</th>
+                        <th>Status</th>
+                        <th>Submitted</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedRows.map((inc) => (
+                        <tr key={inc.id}>
+                          <td><strong>{inc.reference_code}</strong></td>
+                          <td>{inc.label}</td>
+                          <td><span className="badge">{inc.status}</span></td>
+                          <td style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
+                            {new Date(inc.created_at).toLocaleDateString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div className="pagination-bar">
+                    <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                      Page {safePage} of {totalPages} (max {PAGE_SIZE} per page)
+                    </span>
+                    <div style={{ display: "flex", gap: "8px" }}>
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        disabled={safePage <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft size={14} /> Previous
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        disabled={safePage >= totalPages}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      >
+                        Next <ChevronRight size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             <aside className="myreports-side">
               <div className="card" style={{ padding: "24px", display: "grid", gap: "12px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <span className="kpi-icon-circle" style={{ margin: 0, width: "36px", height: "36px", background: "#dcfce7", color: "#14532d" }}>
-                    <Lock size={17} />
+                  <span className="icon-squircle icon-squircle-sm icon-green">
+                    <Lock size={16} />
                   </span>
                   <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{t.myReports.pdpaTitle}</h2>
                 </div>

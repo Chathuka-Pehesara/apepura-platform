@@ -57,6 +57,7 @@ class AuthUserSummary(BaseModel):
     preferred_lang: str
     roles: list[str]
     organization_id: uuid.UUID | None = None
+    display_name: str | None = None
 
 
 class TokenPairResponse(BaseModel):

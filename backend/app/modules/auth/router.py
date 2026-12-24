@@ -162,4 +162,7 @@ async def login_with_password(
     if not _default_password_store.verify_credentials(email=email, password=payload.password):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     user = _default_user_repo.get_or_create_citizen(email, "en")
+    saved_name = _default_password_store.get_name(email)
+    if saved_name:
+        user = user.model_copy(update={"display_name": saved_name})
     return service._issue_pair(user)

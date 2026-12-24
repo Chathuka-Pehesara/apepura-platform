@@ -37,3 +37,4 @@ def test_password_set_and_login_flow() -> None:
     assert body["access_token"]
     assert body["refresh_token"]
     assert body["token_type"] == "bearer"
+    assert body["user"]["display_name"] == "Nimal Perera"
