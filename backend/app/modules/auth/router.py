@@ -9,6 +9,8 @@ from app.modules.auth.schemas import (
     OtpRequestPayload,
     OtpRequestResponse,
     OtpVerifyPayload,
+    PasswordLoginPayload,
+    PasswordSetPayload,
     RefreshPayload,
     TokenPairResponse,
 )
@@ -17,6 +19,7 @@ from app.modules.auth.service import (
     AuthService,
     ConsoleSmsAdapter,
     InMemoryOtpStore,
+    InMemoryPasswordStore,
     InMemoryRefreshTokenStore,
     InMemoryUserAuthRepository,
     JwtService,
@@ -25,6 +28,7 @@ from app.modules.auth.service import (
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
 _default_otp_store = InMemoryOtpStore()
+_default_password_store = InMemoryPasswordStore()
 _default_refresh_store = InMemoryRefreshTokenStore()
 _default_user_repo = InMemoryUserAuthRepository()
 _default_sms = ConsoleSmsAdapter()
@@ -120,3 +124,42 @@ async def logout(
         service.logout(payload.refresh_token)
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.post(
+    "/password/set",
+    status_code=200,
+    summary="Set Account Password After Email Verification",
+)
+async def set_password(
+    payload: PasswordSetPayload,
+    service: AuthService = Depends(get_auth_service),  # noqa: B008
+) -> dict[str, str]:
+    """Store a salted scrypt password hash for the verified email account."""
+    _ = service
+    email = payload.email.strip().lower()
+    _default_password_store.set_credentials(
+        email=email,
+        password=payload.password,
+        full_name=payload.full_name,
+        phone=payload.phone,
+    )
+    _default_user_repo.get_or_create_citizen(email, "en")
+    return {"status": "ok", "email": email}
+
+
+@router.post(
+    "/password/login",
+    response_model=TokenPairResponse,
+    summary="Sign In with Email & Password",
+)
+async def login_with_password(
+    payload: PasswordLoginPayload,
+    service: AuthService = Depends(get_auth_service),  # noqa: B008
+) -> TokenPairResponse:
+    """Authenticate an existing user with email + password and issue JWTs."""
+    email = payload.email.strip().lower()
+    if not _default_password_store.verify_credentials(email=email, password=payload.password):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    user = _default_user_repo.get_or_create_citizen(email, "en")
+    return service._issue_pair(user)

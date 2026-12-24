@@ -73,3 +73,19 @@ class RefreshPayload(BaseModel):
     """Request body for API-003 (POST /api/v1/auth/refresh) and API-004 (logout)."""
 
     refresh_token: str = Field(min_length=10)
+
+
+class PasswordSetPayload(BaseModel):
+    """Request body for POST /api/v1/auth/password/set (after email OTP verify)."""
+
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str | None = Field(default=None, max_length=120)
+    phone: str | None = Field(default=None, max_length=32)
+
+
+class PasswordLoginPayload(BaseModel):
+    """Request body for POST /api/v1/auth/password/login."""
+
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=128)

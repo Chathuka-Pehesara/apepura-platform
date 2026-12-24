@@ -306,3 +306,55 @@ class AuthService:
             expires_in=self._jwt._access_ttl,
             user=user,
         )
+
+
+def hash_password(password: str, salt: bytes | None = None) -> str:
+    """Hash a password using salted scrypt (no external dependency required)."""
+    raw_salt = salt if salt is not None else secrets.token_bytes(16)
+    derived = hashlib.scrypt(password.encode("utf-8"), salt=raw_salt, n=16384, r=8, p=1, dklen=32)
+    return f"{raw_salt.hex()}:{derived.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    """Verify a password against a stored salt:hash scrypt string."""
+    try:
+        salt_hex, expected_hex = stored_hash.split(":", 1)
+        raw_salt = bytes.fromhex(salt_hex)
+    except ValueError:
+        return False
+    candidate = hash_password(password, salt=raw_salt).split(":", 1)[1]
+    return hmac.compare_digest(candidate, expected_hex)
+
+
+@dataclass
+class InMemoryPasswordStore:
+    """Stores salted password hashes and profile names by normalized email."""
+
+    _hashes: dict[str, str] = field(default_factory=dict)
+    _names: dict[str, str] = field(default_factory=dict)
+    _phones: dict[str, str] = field(default_factory=dict)
+
+    def set_credentials(
+        self,
+        *,
+        email: str,
+        password: str,
+        full_name: str | None = None,
+        phone: str | None = None,
+    ) -> None:
+        key = email.strip().lower()
+        self._hashes[key] = hash_password(password)
+        if full_name:
+            self._names[key] = full_name.strip()
+        if phone:
+            self._phones[key] = phone.strip()
+
+    def verify_credentials(self, *, email: str, password: str) -> bool:
+        key = email.strip().lower()
+        stored = self._hashes.get(key)
+        if not stored:
+            return False
+        return verify_password(password, stored)
+
+    def get_name(self, email: str) -> str | None:
+        return self._names.get(email.strip().lower())
