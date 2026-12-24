@@ -128,48 +128,67 @@ export default function HomePage() {
           <MapView incidents={filteredIncidents} />
         </div>
 
-        <aside style={{ display: "grid", gap: "16px" }}>
-          <div className="kpi-grid">
-            <div className="kpi-card">
-              <div className="kpi-icon-circle" style={{ background: "#fee2e2", color: "#dc2626" }}>
-                <AlertTriangle size={18} />
+        <aside style={{ display: "grid", gap: "16px", alignContent: "start" }}>
+          <div className="kpi-grid-modern">
+            <div className="kpi-tile">
+              <div className="kpi-tile-top">
+                <span className="icon-squircle icon-red">
+                  <AlertTriangle size={18} strokeWidth={2.2} />
+                </span>
+                <span className="kpi-tile-trend" style={{ background: "#fef2f2", color: "#dc2626" }}>
+                  <TrendingUp size={11} /> +12%
+                </span>
               </div>
-              <div className="kpi-value">{incidents.length}</div>
-              <div className="kpi-label">{t.home.totalReports}</div>
-              <div className="kpi-trend" style={{ color: "#dc2626" }}>
-                <TrendingUp size={12} style={{ display: "inline", marginRight: 3 }} />+12%
-              </div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-icon-circle" style={{ background: "#dcfce7", color: "#15803d" }}>
-                <CheckCircle2 size={18} />
-              </div>
-              <div className="kpi-value">{resolvedCount}</div>
-              <div className="kpi-label">{t.home.resolved}</div>
-              <div className="kpi-trend" style={{ color: "#15803d" }}>
-                <TrendingUp size={12} style={{ display: "inline", marginRight: 3 }} />+8%
+              <div>
+                <div className="kpi-tile-value">{incidents.length}</div>
+                <div className="kpi-tile-label">{t.home.totalReports}</div>
               </div>
             </div>
-            <div className="kpi-card">
-              <div className="kpi-icon-circle" style={{ background: "#dbeafe", color: "#2563eb" }}>
-                <Clock size={18} />
+
+            <div className="kpi-tile">
+              <div className="kpi-tile-top">
+                <span className="icon-squircle icon-green">
+                  <CheckCircle2 size={18} strokeWidth={2.2} />
+                </span>
+                <span className="kpi-tile-trend" style={{ background: "#f0fdf4", color: "#15803d" }}>
+                  <TrendingUp size={11} /> +8%
+                </span>
               </div>
-              <div className="kpi-value">{openCount}</div>
-              <div className="kpi-label">{t.home.open}</div>
-              <div className="kpi-trend" style={{ color: "#2563eb" }}>
-                <TrendingUp size={12} style={{ display: "inline", marginRight: 3 }} />+4%
+              <div>
+                <div className="kpi-tile-value">{resolvedCount}</div>
+                <div className="kpi-tile-label">{t.home.resolved}</div>
               </div>
             </div>
-            <div className="kpi-card">
-              <div className="kpi-icon-circle" style={{ background: "#ede9fe", color: "#6d28d9" }}>
-                <Users size={18} />
+
+            <div className="kpi-tile">
+              <div className="kpi-tile-top">
+                <span className="icon-squircle icon-blue">
+                  <Clock size={18} strokeWidth={2.2} />
+                </span>
+                <span className="kpi-tile-trend" style={{ background: "#eff6ff", color: "#2563eb" }}>
+                  <TrendingUp size={11} /> +4%
+                </span>
               </div>
-              <div className="kpi-value">1.2K+</div>
-              <div className="kpi-label">{t.home.contributors}</div>
+              <div>
+                <div className="kpi-tile-value">{openCount}</div>
+                <div className="kpi-tile-label">{t.home.open}</div>
+              </div>
+            </div>
+
+            <div className="kpi-tile">
+              <div className="kpi-tile-top">
+                <span className="icon-squircle icon-violet">
+                  <Users size={18} strokeWidth={2.2} />
+                </span>
+              </div>
+              <div>
+                <div className="kpi-tile-value">1.2K+</div>
+                <div className="kpi-tile-label">{t.home.contributors}</div>
+              </div>
             </div>
           </div>
 
-          <div className="card">
+          <div className="incidents-panel">
             <div
               style={{
                 display: "flex",
@@ -177,15 +196,19 @@ export default function HomePage() {
                 alignItems: "center",
                 marginBottom: "14px",
                 gap: "8px",
+                flexWrap: "wrap",
               }}
             >
-              <h2 style={{ margin: 0, fontSize: "1.05rem", display: "flex", alignItems: "center", gap: "8px" }}>
-                <Megaphone size={18} color="#14532d" /> {t.home.nearbyTitle}
+              <h2 style={{ margin: 0, fontSize: "1.02rem", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                <span className="icon-squircle icon-squircle-sm icon-green">
+                  <Megaphone size={16} strokeWidth={2.2} />
+                </span>
+                <span>{t.home.nearbyTitle}</span>
                 {usingPreview && <span className="preview-chip">{t.home.previewData}</span>}
               </h2>
               <Link
                 href="/my-reports"
-                style={{ fontSize: "0.85rem", color: "var(--primary)", textDecoration: "none", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "4px" }}
+                style={{ fontSize: "0.84rem", color: "var(--primary)", textDecoration: "none", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "4px" }}
               >
                 {t.home.viewAll} <ArrowRight size={14} />
               </Link>
@@ -208,40 +231,48 @@ export default function HomePage() {
               <div style={{ display: "grid", gap: "10px" }}>
                 {filteredIncidents.slice(0, 4).map((inc) => {
                   const s = statusStyle(inc.status);
+                  const isFlood =
+                    inc.category_code.toLowerCase().includes("flood") ||
+                    inc.category_code.toLowerCase().includes("drain");
+                  const iconClass =
+                    inc.status === "RESOLVED"
+                      ? "icon-green"
+                      : isFlood
+                        ? "icon-blue"
+                        : inc.status === "VERIFIED" || inc.status === "TRIAGED"
+                          ? "icon-amber"
+                          : "icon-red";
                   return (
                     <Link
                       key={inc.id}
                       href={`/incidents/${inc.id}`}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        padding: "10px 12px",
-                        borderRadius: "12px",
-                        border: "1px solid var(--border)",
-                        textDecoration: "none",
-                        color: "inherit",
-                      }}
+                      className="incident-row-card"
+                      style={{ borderLeftColor: s.fg }}
                     >
-                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                        <span
-                          className="kpi-icon-circle"
-                          style={{ width: "32px", height: "32px", margin: 0, background: s.bg, color: s.fg }}
-                        >
-                          {inc.category_code.toLowerCase().includes("flood") || inc.category_code.toLowerCase().includes("drain") ? <Droplets size={15} /> : <AlertTriangle size={15} />}
+                      <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+                        <span className={`icon-squircle icon-squircle-sm ${iconClass}`}>
+                          {isFlood ? (
+                            <Droplets size={16} strokeWidth={2.2} />
+                          ) : inc.status === "RESOLVED" ? (
+                            <CheckCircle2 size={16} strokeWidth={2.2} />
+                          ) : (
+                            <AlertTriangle size={16} strokeWidth={2.2} />
+                          )}
                         </span>
-                        <div>
-                          <strong style={{ fontSize: "0.9rem" }}>{inc.road_name ?? inc.reference_code}</strong>
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "3px", fontSize: "0.76rem", color: "var(--muted)" }}>
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ fontSize: "0.9rem", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {inc.road_name ?? inc.reference_code}
+                          </strong>
+                          <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginTop: "3px", fontSize: "0.75rem", color: "var(--muted)" }}>
                             <span>{inc.reference_code}</span>
-                            <span style={{ padding: "1px 7px", borderRadius: "6px", background: "#f1f5f9", color: "#334155", fontWeight: 600 }}>
+                            <span style={{ padding: "1px 6px", borderRadius: "6px", background: "#f1f5f9", color: "#334155", fontWeight: 700 }}>
                               {inc.severity}
                             </span>
                             <span>{Math.round(inc.reliability_score * 100)}% reliable</span>
                           </div>
                         </div>
                       </div>
-                      <span className="badge" style={{ background: s.bg, color: s.fg }}>
+                      <span className="badge" style={{ background: s.bg, color: s.fg, flexShrink: 0 }}>
                         {inc.status}
                       </span>
                     </Link>
