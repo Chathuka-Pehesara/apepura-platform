@@ -23,7 +23,7 @@ import { compressImageToWebpOrJpeg } from "@/features/report/compressImage";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
 
 export default function ReportWizardPage() {
-  const { user, isAuthenticated } = useAuthSession();
+  const { user, isAuthenticated, signOut } = useAuthSession();
   const { locale, t } = useLocale();
   const [lat, setLat] = useState(6.9271);
   const [lng, setLng] = useState(79.8612);
@@ -34,6 +34,7 @@ export default function ReportWizardPage() {
   const [checkingNearby, setCheckingNearby] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusKind, setStatusKind] = useState<"success" | "error" | "info">("info");
   const [compressedInfo, setCompressedInfo] = useState<string | null>(null);
 
   const authorityPreview = useMemo(
@@ -127,6 +128,7 @@ export default function ReportWizardPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!isAuthenticated) {
+      setStatusKind("error");
       setStatusMsg("Please sign in first to send your report.");
       return;
     }
@@ -159,6 +161,7 @@ export default function ReportWizardPage() {
           reliability_score: authorityPreview.confidence,
           created_at: new Date().toISOString(),
         });
+        setStatusKind("success");
         setStatusMsg(
           `Thank you! Your report ${ref} was saved and now appears in My Reports, the Live Map, and the Admin Queue.`
         );
@@ -179,13 +182,18 @@ export default function ReportWizardPage() {
       });
       if (res.ok) {
         const data = (await res.json()) as { reference_code: string };
+        setStatusKind("success");
         setStatusMsg(`Thank you! Your report has been submitted. Reference: ${data.reference_code}`);
       } else if (res.status === 401) {
+        signOut();
+        setStatusKind("error");
         setStatusMsg("Your session expired. Please sign in again to submit.");
       } else {
+        setStatusKind("error");
         setStatusMsg("We could not submit your report. Please check the details and try again.");
       }
     } catch {
+      setStatusKind("error");
       setStatusMsg("Could not connect to the service right now. Please try again shortly.");
     } finally {
       setSubmitting(false);
@@ -381,11 +389,27 @@ export default function ReportWizardPage() {
                   style={{
                     padding: "12px 14px",
                     borderRadius: "11px",
-                    background: "#f0fdf4",
-                    border: "1px solid #bbf7d0",
+                    background:
+                      statusKind === "error"
+                        ? "#fef2f2"
+                        : statusKind === "success"
+                          ? "#f0fdf4"
+                          : "#f8fafc",
+                    border: `1px solid ${
+                      statusKind === "error"
+                        ? "#fecaca"
+                        : statusKind === "success"
+                          ? "#bbf7d0"
+                          : "#e2e8f0"
+                    }`,
                     fontSize: "0.88rem",
                     fontWeight: 500,
-                    color: "#166534",
+                    color:
+                      statusKind === "error"
+                        ? "#991b1b"
+                        : statusKind === "success"
+                          ? "#166534"
+                          : "#334155",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
@@ -394,9 +418,14 @@ export default function ReportWizardPage() {
                   }}
                 >
                   <span>{statusMsg}</span>
-                  {statusMsg.includes("AP-PREVIEW-") && (
+                  {statusKind === "success" && statusMsg.includes("AP-PREVIEW-") && (
                     <Link href="/my-reports" style={{ fontWeight: 700, color: "#14532d", textDecoration: "none" }}>
                       View in My Reports &rarr;
+                    </Link>
+                  )}
+                  {statusKind === "error" && statusMsg.includes("sign in") && (
+                    <Link href="/login?tab=login" style={{ fontWeight: 700, color: "#991b1b", textDecoration: "none" }}>
+                      Sign In &rarr;
                     </Link>
                   )}
                 </div>
