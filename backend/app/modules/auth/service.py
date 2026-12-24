@@ -263,7 +263,7 @@ class AuthService:
         self._otp_store.check_and_record_request(norm_id, now=now)
         code = f"{secrets.randbelow(1_000_000):06d}"
         self._otp_store.save_otp(norm_id, hash_otp(norm_id, code, self._otp_secret), now=now)
-        if channel == "sms":
+        if channel in {"sms", "email"}:
             self._sms.send_otp(norm_id, code, lang)
         return code
 
