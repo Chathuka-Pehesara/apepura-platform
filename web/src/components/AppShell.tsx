@@ -196,6 +196,66 @@ export function AppShell({ onLocaleChange, children }: AppShellProps) {
       </header>
 
       <main className="page-container animate-in">{children}</main>
+
+      <footer className="site-footer">
+        <div className="footer-inner">
+          <div className="footer-grid">
+            <div style={{ display: "grid", gap: "10px" }}>
+              <Link href="/" className="brand-link" style={{ width: "fit-content" }}>
+                <img
+                  src="/brand/apepura-logo-name.png"
+                  alt="ApePura"
+                  height={30}
+                  style={{ width: "auto", objectFit: "contain" }}
+                />
+              </Link>
+              <p style={{ margin: 0, fontSize: "0.86rem", color: "#64748b", maxWidth: "380px", lineHeight: 1.55 }}>
+                {t.home.heroSub}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="footer-heading">Explore</h3>
+              <div className="footer-links">
+                <Link href="/" className="footer-link">{t.nav.liveMap}</Link>
+                <Link href="/report" className="footer-link">{t.nav.reportIssue}</Link>
+                {isAuthenticated && (
+                  <Link href="/my-reports" className="footer-link">{t.nav.myReports}</Link>
+                )}
+                {isStaff && (
+                  <Link href="/admin" className="footer-link">{t.nav.adminConsole}</Link>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: "grid", gap: "10px" }}>
+              <h3 className="footer-heading" style={{ marginBottom: 0 }}>Privacy &amp; Language</h3>
+              <p style={{ margin: 0, fontSize: "0.83rem", color: "#64748b", lineHeight: 1.5 }}>
+                Private phone numbers and account details are never shown on the public map.
+              </p>
+              <div className="footer-lang-row">
+                {(["en", "si", "ta"] as Locale[]).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => handleLocaleSelect(code)}
+                    className={
+                      locale === code ? "footer-lang-btn footer-lang-btn-active" : "footer-lang-btn"
+                    }
+                  >
+                    {code === "en" ? "English" : code === "si" ? "සිංහල" : "தமிழ்"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="footer-bottom">
+            <span>© {new Date().getFullYear()} ApePura — Independent Civic Platform for Sri Lanka</span>
+            <span>PDPA No. 9 of 2022 compliant</span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
