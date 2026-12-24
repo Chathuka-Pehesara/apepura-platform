@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
   ClipboardList,
+  Globe2,
   LogIn,
   LogOut,
   MapPin,
@@ -77,9 +78,10 @@ export function AppShell({ onLocaleChange, children }: AppShellProps) {
             <img
               src="/brand/apepura-logo-name.png"
               alt="ApePura Safer Roads"
-              height={36}
+              height={34}
               style={{ width: "auto", objectFit: "contain" }}
             />
+            <span className="brand-tag">Sri Lanka</span>
           </Link>
 
           <nav className="nav-group" aria-label="Primary">
@@ -91,10 +93,9 @@ export function AppShell({ onLocaleChange, children }: AppShellProps) {
                   key={item.href}
                   href={item.href}
                   className={active ? "nav-pill nav-pill-active" : "nav-pill"}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "7px" }}
                 >
                   <Icon size={15} />
-                  {item.label}
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
@@ -102,6 +103,7 @@ export function AppShell({ onLocaleChange, children }: AppShellProps) {
 
           <div className="header-right">
             <div className="locale-switch" role="group" aria-label="Language">
+              <Globe2 size={14} color="#64748b" style={{ marginLeft: "6px", marginRight: "2px", flexShrink: 0 }} />
               {(["en", "si", "ta"] as Locale[]).map((code) => (
                 <button
                   key={code}
@@ -128,7 +130,7 @@ export function AppShell({ onLocaleChange, children }: AppShellProps) {
                 {isAuthenticated && user && (
                   <span className="profile-trigger-name">{user.name.split(" ")[0]}</span>
                 )}
-                <ChevronDown size={13} />
+                <ChevronDown size={13} color="#475569" />
               </button>
 
               {menuOpen && (
