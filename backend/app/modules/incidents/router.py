@@ -5,7 +5,9 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.core.audit import AuditService, InMemoryAuditStore
+from app.core.config import get_settings
 from app.core.rbac import Principal, RoleCode, require_roles
+from app.core.supabase_repo import list_public_incidents_db
 from app.modules.incidents.fsm import (
     IncidentStateMachine,
     IncidentStatus,
@@ -68,6 +70,8 @@ async def list_incidents(
     service: IncidentReadService = Depends(get_incident_read_service),  # noqa: B008
 ) -> list[PublicIncidentPin]:
     """Return anonymized incident pins for map viewport (zero PII)."""
+    if get_settings().environment != "test":
+        return await list_public_incidents_db(limit=limit)
     return service.list_incidents(
         min_lat=min_lat,
         min_lng=min_lng,

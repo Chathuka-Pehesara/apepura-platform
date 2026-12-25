@@ -1,10 +1,20 @@
-"""SQLAlchemy 2.0 declarative base and UUIDv7/timestamp helpers (ADR-005)."""
+"""SQLAlchemy 2.0 declarative base, async engine/session factory, and UUIDv7 helpers."""
+
+from __future__ import annotations
 
 import os
 import time
 import uuid
 
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import DeclarativeBase
+
+from app.core.config import get_settings
 
 
 def generate_uuid7() -> uuid.UUID:
@@ -23,3 +33,24 @@ def generate_uuid7() -> uuid.UUID:
 
 class Base(DeclarativeBase):
     """Shared SQLAlchemy declarative base for all platform entities."""
+
+
+_engine: AsyncEngine | None = None
+_session_factory: async_sessionmaker[AsyncSession] | None = None
+
+
+def get_engine() -> AsyncEngine:
+    """Return lazily-created async SQLAlchemy engine backed by DATABASE_URL."""
+    global _engine
+    if _engine is None:
+        cfg = get_settings()
+        _engine = create_async_engine(cfg.database_url, pool_pre_ping=True, future=True)
+    return _engine
+
+
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """Return lazily-created async session maker."""
+    global _session_factory
+    if _session_factory is None:
+        _session_factory = async_sessionmaker(get_engine(), expire_on_commit=False)
+    return _session_factory

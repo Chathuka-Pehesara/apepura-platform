@@ -49,6 +49,7 @@ class User(Base):
     phone_e164: Mapped[str | None] = mapped_column(String(20), unique=True, nullable=True)
     email: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
     display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     preferred_lang: Mapped[str] = mapped_column(String(5), default="en", nullable=False)
     organization_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
     community_id: Mapped[uuid.UUID | None] = mapped_column(

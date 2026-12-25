@@ -8,6 +8,7 @@ from app.core.audit import AuditService, InMemoryAuditStore
 from app.core.config import get_settings
 from app.core.rate_limit import RateLimitRule, rate_limit_dependency
 from app.core.rbac import Principal, RoleCode, require_roles
+from app.core.supabase_repo import create_report_and_incident_db, list_my_reports_db
 from app.modules.geo.service import (
     AdminBoundaryHit,
     GeoOutOfBoundsError,
@@ -75,6 +76,13 @@ async def submit_report(
 ) -> ReportCreatedResponse:
     """Persist DB-005 + initial DB-006 idempotently with deterministic geo."""
     assert principal.user_id is not None
+    cfg = get_settings()
+    if cfg.environment != "test":
+        return await create_report_and_incident_db(
+            reporter_id=principal.user_id,
+            payload=payload,
+            ai_enabled=cfg.ai_enabled,
+        )
     try:
         created = service.submit_report(reporter_id=principal.user_id, payload=payload)
     except GeoOutOfBoundsError as exc:
@@ -123,4 +131,6 @@ async def list_my_reports(
 ) -> list[MyReportSummary]:
     """Return reports submitted by the authenticated citizen."""
     assert principal.user_id is not None
+    if get_settings().environment != "test":
+        return await list_my_reports_db(principal.user_id)
     return service.list_my_reports(principal.user_id)
