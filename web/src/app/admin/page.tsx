@@ -19,8 +19,6 @@ import { fetchPublicIncidents, type PublicIncidentPin } from "@/lib/api";
 import { useAuthSession } from "@/lib/auth";
 import {
   LK_AUTHORITIES,
-  SAMPLE_INCIDENTS,
-  getStoredPreviewReports,
   previewAuthorityRouting,
   previewSsrfCheck,
 } from "@/lib/previewData";
@@ -67,8 +65,7 @@ export default function AdminConsolePage() {
 
   useEffect(() => {
     void fetchPublicIncidents().then((live) => {
-      const local = getStoredPreviewReports();
-      setIncidents(live.length > 0 ? [...local, ...live] : [...local, ...SAMPLE_INCIDENTS]);
+      setIncidents(live);
     });
   }, []);
 

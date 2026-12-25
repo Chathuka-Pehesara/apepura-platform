@@ -19,12 +19,10 @@ import { AppShell } from "@/components/AppShell";
 import { MapView } from "@/components/MapView";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { fetchPublicIncidents, type PublicIncidentPin } from "@/lib/api";
-import { SAMPLE_INCIDENTS, getStoredPreviewReports } from "@/lib/previewData";
 
 export default function HomePage() {
   const { t } = useLocale();
   const [incidents, setIncidents] = useState<PublicIncidentPin[]>([]);
-  const [usingPreview, setUsingPreview] = useState(false);
   const [filter, setFilter] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -33,14 +31,7 @@ export default function HomePage() {
     const load = () => {
       void fetchPublicIncidents().then((live) => {
         if (!active) return;
-        const local = getStoredPreviewReports();
-        if (live.length > 0) {
-          setIncidents([...local, ...live]);
-          setUsingPreview(false);
-        } else {
-          setIncidents([...local, ...SAMPLE_INCIDENTS]);
-          setUsingPreview(true);
-        }
+        setIncidents(live);
       });
     };
     load();
@@ -225,7 +216,6 @@ export default function HomePage() {
                   <Megaphone size={16} strokeWidth={2.2} />
                 </span>
                 <span>{t.home.nearbyTitle}</span>
-                {usingPreview && <span className="preview-chip">{t.home.previewData}</span>}
               </h2>
               <Link
                 href="/my-reports"
@@ -289,7 +279,12 @@ export default function HomePage() {
                             <span style={{ padding: "1px 6px", borderRadius: "6px", background: "#f1f5f9", color: "#334155", fontWeight: 700 }}>
                               {inc.severity}
                             </span>
-                            <span>{Math.round(inc.reliability_score * 100)}% reliable</span>
+                            <span>
+                              {inc.reliability_score <= 1
+                                ? Math.round(inc.reliability_score * 100)
+                                : Math.round(inc.reliability_score)}
+                              % reliable
+                            </span>
                           </div>
                         </div>
                       </div>

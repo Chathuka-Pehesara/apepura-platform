@@ -1,23 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Building2, CheckCircle2, Clock, Lock, MapPin, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { fetchPublicIncidents, type PublicIncidentPin } from "@/lib/api";
 import { useAuthSession } from "@/lib/auth";
-import { SAMPLE_INCIDENTS } from "@/lib/previewData";
+
+interface AuthorityQueueRow extends PublicIncidentPin {
+  orgCode: string;
+  officialNote: string;
+}
 
 export default function AuthorityDashboardPage() {
   const { user, isStaff, ready } = useAuthSession();
   const [orgFilter, setOrgFilter] = useState("ALL");
-  const [items, setItems] = useState(
-    SAMPLE_INCIDENTS.map((inc, idx) => ({
-      ...inc,
-      orgCode: idx % 2 === 0 ? "RDA-HQ" : "PRDA-WP",
-      officialNote: idx === 3 ? "Road surface patched and inspected." : "",
-    }))
-  );
+  const [items, setItems] = useState<AuthorityQueueRow[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    void fetchPublicIncidents().then((live) => {
+      setItems(
+        live.map((inc, idx) => ({
+          ...inc,
+          orgCode: idx % 2 === 0 ? "RDA-HQ" : "PRDA-WP",
+          officialNote: "",
+        }))
+      );
+    });
+  }, []);
 
   const visible = items.filter((item) => orgFilter === "ALL" || item.orgCode === orgFilter);
   const resolvedCount = visible.filter((i) => i.status === "RESOLVED").length;

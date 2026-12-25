@@ -17,7 +17,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { saveSession, useAuthSession } from "@/lib/auth";
-import { SAMPLE_INCIDENTS, getStoredPreviewReports } from "@/lib/previewData";
+import { getStoredPreviewReports } from "@/lib/previewData";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const PAGE_SIZE = 5;
@@ -67,15 +67,7 @@ export default function MyReportsAndPrivacyPage() {
         severity: r.severity,
         created_at: r.created_at,
       }));
-      const demo = SAMPLE_INCIDENTS.slice(0, 3).map((r) => ({
-        id: r.id,
-        reference_code: r.reference_code,
-        label: r.road_name ?? r.category_code,
-        status: r.status,
-        severity: r.severity,
-        created_at: r.created_at,
-      }));
-      setRows([...local, ...demo]);
+      setRows(local);
       setLoadError(null);
       setPage(1);
       return;

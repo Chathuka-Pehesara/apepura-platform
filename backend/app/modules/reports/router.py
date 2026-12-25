@@ -1,5 +1,7 @@
 """FastAPI router for Citizen Report Submission & History (API-009, API-011)."""
 
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.audit import AuditService, InMemoryAuditStore
@@ -12,6 +14,8 @@ from app.modules.geo.service import (
     GeoService,
     InMemoryGeoRepository,
 )
+from app.modules.incidents.router import _default_read_repo as _incident_read_repo
+from app.modules.incidents.schemas import IncidentDetailResponse, IncidentTimelineEvent
 from app.modules.reports.schemas import (
     MyReportSummary,
     ReportCreatedResponse,
@@ -72,9 +76,40 @@ async def submit_report(
     """Persist DB-005 + initial DB-006 idempotently with deterministic geo."""
     assert principal.user_id is not None
     try:
-        return service.submit_report(reporter_id=principal.user_id, payload=payload)
+        created = service.submit_report(reporter_id=principal.user_id, payload=payload)
     except GeoOutOfBoundsError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    _incident_read_repo.seed_incident(
+        IncidentDetailResponse(
+            id=created.incident_id,
+            reference_code=created.reference_code,
+            category_code=payload.category_code,
+            status=created.status,
+            severity="MEDIUM",
+            lat=payload.lat,
+            lng=payload.lng,
+            adm3_pcode=created.adm3_pcode,
+            road_name=created.road_name or f"{payload.lat:.4f}, {payload.lng:.4f}",
+            reliability_score=50,
+            created_at=created.created_at,
+            evidence_count=0,
+            confirmation_count=0,
+            is_ai_triaged=False,
+        ),
+        timeline=[
+            IncidentTimelineEvent(
+                id=uuid.uuid4(),
+                action="REPORTED",
+                from_status=None,
+                to_status=created.status,
+                actor_type="HUMAN",
+                notes="Citizen report submitted.",
+                created_at=created.created_at,
+            )
+        ],
+    )
+    return created
 
 
 @router.get(
