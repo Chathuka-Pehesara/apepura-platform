@@ -27,21 +27,9 @@ const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/
 
 type AdminTab = "queue" | "agents" | "mcp" | "authorities";
 
-const INITIAL_AGENTS = [
-  { id: "AG-001", name: "Intake & Multilingual Triage", skills: "SK-001, SK-012", enabled: true },
-  { id: "AG-002", name: "Multimodal Damage Analysis", skills: "SK-002, SK-006, SK-011", enabled: true },
-  { id: "AG-003", name: "Duplicate Detection & Clustering", skills: "SK-003, SK-004", enabled: true },
-  { id: "AG-004", name: "Authority Identification", skills: "SK-005", enabled: true },
-];
+const INITIAL_AGENTS: Array<{ id: string; name: string; skills: string; enabled: boolean }> = [];
 
-const MCP_SERVERS = [
-  { id: "MCP-001", name: "Geographic Intelligence MCP", tools: "TOOL-001..004", status: "ACTIVE" },
-  { id: "MCP-002", name: "Incident Management MCP", tools: "TOOL-005..009", status: "ACTIVE" },
-  { id: "MCP-003", name: "Evidence Management MCP", tools: "TOOL-010..013", status: "ACTIVE" },
-  { id: "MCP-004", name: "Authority Directory MCP", tools: "TOOL-014..017", status: "ACTIVE" },
-  { id: "MCP-005", name: "Notification MCP", tools: "TOOL-018..021", status: "ACTIVE" },
-  { id: "MCP-008", name: "External Research MCP (SSRF Guard)", tools: "TOOL-029..032", status: "ACTIVE" },
-];
+const MCP_SERVERS: Array<{ id: string; name: string; tools: string; status: string }> = [];
 
 export default function AdminConsolePage() {
   const { user, isStaff, ready } = useAuthSession();

@@ -113,50 +113,12 @@ export function addPreviewReport(report: PublicIncidentPin): void {
   window.dispatchEvent(new Event("apepura-reports-change"));
 }
 
-export const LK_AUTHORITIES = [
-  {
-    code: "RDA-HQ",
-    name: "Road Development Authority (RDA)",
-    tier: "National",
-    roadClasses: "E, A, B",
-    coverage: "All 9 Provinces (Expressways & National Highways)",
-    channel: "Manual Directory / Verified Portal",
-    status: "VERIFIED_DIRECTORY",
-  },
-  {
-    code: "PRDA-WP",
-    name: "Provincial Road Development Authority (Western)",
-    tier: "Provincial",
-    roadClasses: "C, D",
-    coverage: "Colombo, Gampaha, Kalutara",
-    channel: "Official Letter / Provincial Desk",
-    status: "VERIFIED_DIRECTORY",
-  },
-  {
-    code: "PRDA-CP",
-    name: "Provincial Road Development Authority (Central)",
-    tier: "Provincial",
-    roadClasses: "C, D",
-    coverage: "Kandy, Matale, Nuwara Eliya",
-    channel: "Official Letter / Provincial Desk",
-    status: "VERIFIED_DIRECTORY",
-  },
-  {
-    code: "LA-CMC",
-    name: "Colombo Municipal Council (CMC)",
-    tier: "Local Authority",
-    roadClasses: "R (Urban Municipal)",
-    coverage: "Colombo City Wards (LK1101)",
-    channel: "Municipal Works Desk",
-    status: "VERIFIED_DIRECTORY",
-  },
-  {
-    code: "LA-KMC",
-    name: "Kandy Municipal Council (KMC)",
-    tier: "Local Authority",
-    roadClasses: "R (Urban Municipal)",
-    coverage: "Kandy City Wards (LK2101)",
-    channel: "Municipal Works Desk",
-    status: "VERIFIED_DIRECTORY",
-  },
-];
+export const LK_AUTHORITIES: Array<{
+  code: string;
+  name: string;
+  tier: string;
+  roadClasses: string;
+  coverage: string;
+  channel: string;
+  status: string;
+}> = [];

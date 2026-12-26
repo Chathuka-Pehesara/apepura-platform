@@ -16,26 +16,7 @@ interface DossierItem {
   confirmations: number;
 }
 
-const INITIAL_DOSSIERS: DossierItem[] = [
-  {
-    id: "dos-1",
-    reference: "AP-2026-0101",
-    authority: "Road Development Authority (RDA)",
-    subject: "Deep pothole near Bambalapitiya junction on A2",
-    status: "DRAFT_PENDING_APPROVAL",
-    evidenceCount: 4,
-    confirmations: 7,
-  },
-  {
-    id: "dos-2",
-    reference: "AP-2026-0102",
-    authority: "Provincial Road Development Authority (Western)",
-    subject: "Blocked roadside drain causing flooding on A1 corridor",
-    status: "DRAFT_PENDING_APPROVAL",
-    evidenceCount: 3,
-    confirmations: 11,
-  },
-];
+const INITIAL_DOSSIERS: DossierItem[] = [];
 
 export default function AdminHitlPage() {
   const { isStaff, ready } = useAuthSession();
@@ -90,7 +71,12 @@ export default function AdminHitlPage() {
           )}
 
           <div style={{ display: "grid", gap: "14px" }}>
-            {dossiers.map((d) => (
+            {dossiers.length === 0 ? (
+              <div className="card" style={{ padding: "32px", textAlign: "center", color: "var(--muted)", fontSize: "0.9rem" }}>
+                No pending dossiers awaiting approval right now.
+              </div>
+            ) : (
+              dossiers.map((d) => (
               <div key={d.id} className="card" style={{ padding: "22px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
                 <div style={{ display: "grid", gap: "5px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
@@ -114,7 +100,8 @@ export default function AdminHitlPage() {
                   </div>
                 )}
               </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       )}
