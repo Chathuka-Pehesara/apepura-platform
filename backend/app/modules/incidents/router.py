@@ -7,7 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.core.audit import AuditService, InMemoryAuditStore
 from app.core.config import get_settings
 from app.core.rbac import Principal, RoleCode, require_roles
-from app.core.supabase_repo import get_incident_detail_db, list_public_incidents_db
+from app.core.supabase_repo import (
+    get_incident_detail_db,
+    list_public_incidents_db,
+    transition_incident_status_db,
+)
 from app.modules.incidents.fsm import (
     IncidentStateMachine,
     IncidentStatus,
@@ -147,6 +151,21 @@ async def transition_incident_status(
     service: IncidentReadService = Depends(get_incident_read_service),  # noqa: B008
 ) -> TransitionResult:
     """Enforce state machine and RESOLVED verification gate (FR-032, FR-035)."""
+    if get_settings().environment != "test":
+        try:
+            updated = await transition_incident_status_db(
+                incident_id=incident_id,
+                target_status=str(payload.target_status),
+            )
+            return TransitionResult(
+                incident_id=incident_id,
+                from_status=IncidentStatus(str(updated["previous_status"])),
+                to_status=IncidentStatus(str(updated["status"])),
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
     try:
         detail = service.get_detail(incident_id)
         return _default_fsm.transition(

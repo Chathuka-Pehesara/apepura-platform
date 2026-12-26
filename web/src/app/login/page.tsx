@@ -79,7 +79,17 @@ function LoginFormContent() {
           user?: { display_name?: string; roles?: string[] };
         };
         const isStaff = (data.user?.roles ?? []).some((r) =>
-          ["MODERATOR", "AUTHORITY_REP", "AUTHORITY_ADMIN", "SUPER_ADMIN"].includes(r)
+          [
+            "ROLE-04",
+            "ROLE-06",
+            "ROLE-07",
+            "ROLE-08",
+            "ROLE-09",
+            "MODERATOR",
+            "AUTHORITY_REP",
+            "AUTHORITY_ADMIN",
+            "SUPER_ADMIN",
+          ].includes(r)
         );
         signIn({
           id: "live-user",
@@ -89,7 +99,7 @@ function LoginFormContent() {
           accessToken: data.access_token,
           isPreview: false,
         });
-        router.push("/");
+        router.push(isStaff ? "/admin" : "/");
       } else if (res.status === 404) {
         setMsg("Password sign-in endpoint is not enabled on the backend yet. Use Preview Mode below.");
       } else {
@@ -201,19 +211,6 @@ function LoginFormContent() {
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function enterPreview(role: "CITIZEN" | "ADMIN") {
-    signIn({
-      id: role === "ADMIN" ? "preview-admin-01" : "preview-citizen-01",
-      name: role === "ADMIN" ? "Platform Admin" : fullName.trim() || "Nimal Perera",
-      identifier:
-        role === "ADMIN" ? "admin@apepura.lk" : email.trim().toLowerCase() || "citizen@apepura.lk",
-      role,
-      accessToken: null,
-      isPreview: true,
-    });
-    router.push(role === "ADMIN" ? "/admin" : "/");
   }
 
   const heading =
@@ -502,30 +499,6 @@ function LoginFormContent() {
           <div className="auth-privacy-line">
             <Lock size={13} />
             <span>{t.login.privacyNote}</span>
-          </div>
-
-          <div className="auth-preview-bar">
-            <span style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: 500 }}>
-              {t.login.previewTitle}
-            </span>
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button
-                type="button"
-                className="btn-outline"
-                style={{ padding: "5px 12px", fontSize: "0.78rem" }}
-                onClick={() => enterPreview("CITIZEN")}
-              >
-                {t.login.previewCitizen}
-              </button>
-              <button
-                type="button"
-                className="btn-outline"
-                style={{ padding: "5px 12px", fontSize: "0.78rem", borderColor: "#86efac", color: "#14532d" }}
-                onClick={() => enterPreview("ADMIN")}
-              >
-                {t.login.previewAdmin}
-              </button>
-            </div>
           </div>
         </div>
       </div>

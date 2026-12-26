@@ -58,22 +58,24 @@ export default function AdminConsolePage() {
   }, []);
 
   async function transitionStatus(incidentId: string, targetStatus: string) {
-    if (user?.isPreview) {
-      setIncidents((prev) =>
-        prev.map((inc) => (inc.id === incidentId ? { ...inc, status: targetStatus } : inc))
-      );
-      setActionMsg(`Preview updated ${incidentId} → ${targetStatus}`);
-      return;
-    }
+    setActionMsg(null);
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`;
       const res = await fetch(`${API_BASE}/incidents/${incidentId}/status`, {
         method: "PATCH",
         headers,
-        body: JSON.stringify({ target_status: targetStatus, reason: "Manual moderator triage" }),
+        body: JSON.stringify({ target_status: targetStatus, reason: "Moderator triage" }),
       });
-      setActionMsg(res.ok ? `Updated ${incidentId} → ${targetStatus}` : "Moderator auth required.");
+      if (res.ok) {
+        setIncidents((prev) =>
+          prev.map((inc) => (inc.id === incidentId ? { ...inc, status: targetStatus } : inc))
+        );
+        setActionMsg(`Saved to database: updated status → ${targetStatus}`);
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { detail?: string };
+        setActionMsg(err.detail ?? "Status transition not allowed or requires Admin sign-in.");
+      }
     } catch {
       setActionMsg("Cannot reach backend API (http://localhost:8000).");
     }
@@ -178,26 +180,57 @@ export default function AdminConsolePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {incidents.map((inc) => (
-                    <tr key={inc.id}>
-                      <td><strong>{inc.reference_code}</strong></td>
-                      <td>{inc.road_name ?? "-"}</td>
-                      <td><span className="badge">{inc.status}</span></td>
-                      <td>{inc.severity}</td>
-                      <td>{inc.adm3_pcode ?? "-"}</td>
-                      <td style={{ display: "flex", gap: "8px" }}>
-                        <button type="button" className="btn-outline" onClick={() => transitionStatus(inc.id, "TRIAGED")}>
-                          Mark Triaged
-                        </button>
-                        <button type="button" className="btn-outline" onClick={() => transitionStatus(inc.id, "VERIFIED")}>
-                          Verify
-                        </button>
-                        <button type="button" className="btn-outline" onClick={() => transitionStatus(inc.id, "RESOLVED")}>
-                          Resolve
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {incidents.map((inc) => {
+                    const st = inc.status.toUpperCase();
+                    const canTriage = st === "REPORTED" || st === "OPEN";
+                    const canVerify = st === "TRIAGED";
+                    const canResolve = st === "VERIFIED";
+                    const isLocked = st === "RESOLVED";
+                    return (
+                      <tr key={inc.id}>
+                        <td><strong>{inc.reference_code}</strong></td>
+                        <td>{inc.road_name ?? "-"}</td>
+                        <td><span className="badge">{inc.status}</span></td>
+                        <td>{inc.severity}</td>
+                        <td>{inc.adm3_pcode ?? "-"}</td>
+                        <td style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                          {isLocked ? (
+                            <span className="role-badge role-admin">Final / Locked</span>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                className="btn-outline"
+                                disabled={!canTriage}
+                                style={{ opacity: canTriage ? 1 : 0.4, cursor: canTriage ? "pointer" : "not-allowed" }}
+                                onClick={() => transitionStatus(inc.id, "TRIAGED")}
+                              >
+                                Mark Triaged
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-outline"
+                                disabled={!canVerify}
+                                style={{ opacity: canVerify ? 1 : 0.4, cursor: canVerify ? "pointer" : "not-allowed" }}
+                                onClick={() => transitionStatus(inc.id, "VERIFIED")}
+                              >
+                                Verify
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-outline"
+                                disabled={!canResolve}
+                                style={{ opacity: canResolve ? 1 : 0.4, cursor: canResolve ? "pointer" : "not-allowed" }}
+                                onClick={() => transitionStatus(inc.id, "RESOLVED")}
+                              >
+                                Resolve
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

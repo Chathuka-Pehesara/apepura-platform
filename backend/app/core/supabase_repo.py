@@ -52,10 +52,11 @@ async def upsert_user_with_password(
                 user.phone_e164 = phone.strip()
         await session.commit()
         await session.refresh(user)
+        roles = await _fetch_user_roles(session, user.id)
         return AuthUserSummary(
             id=user.id,
             preferred_lang=user.preferred_lang,
-            roles=["ROLE-02"],
+            roles=roles,
             organization_id=user.organization_id,
             display_name=user.display_name,
         )
@@ -70,11 +71,12 @@ async def get_user_credentials(email: str) -> tuple[AuthUserSummary, str | None]
         user = result.scalar_one_or_none()
         if user is None:
             return None
+        roles = await _fetch_user_roles(session, user.id)
         return (
             AuthUserSummary(
                 id=user.id,
                 preferred_lang=user.preferred_lang,
-                roles=["ROLE-02"],
+                roles=roles,
                 organization_id=user.organization_id,
                 display_name=user.display_name,
             ),
@@ -103,10 +105,11 @@ async def get_or_create_db_user(identifier: str, lang: str = "en") -> AuthUserSu
             session.add(user)
             await session.commit()
             await session.refresh(user)
+        roles = await _fetch_user_roles(session, user.id)
         return AuthUserSummary(
             id=user.id,
             preferred_lang=user.preferred_lang,
-            roles=["ROLE-02"],
+            roles=roles,
             organization_id=user.organization_id,
             display_name=user.display_name,
         )
@@ -463,4 +466,62 @@ async def upload_report_photo_db(
             "url": build_supabase_public_url(storage_key),
             "media_type": "IMAGE",
             "created_at": now.isoformat(),
+        }
+
+
+_ALLOWED_SEQUENTIAL_TRANSITIONS: dict[str, str] = {
+    "REPORTED": "TRIAGED",
+    "OPEN": "TRIAGED",
+    "TRIAGED": "VERIFIED",
+    "VERIFIED": "RESOLVED",
+}
+
+
+async def _fetch_user_roles(session: object, user_id: uuid.UUID) -> list[str]:
+    """Return RBAC role codes assigned to user_id in Supabase, defaulting to ROLE-02."""
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.core.models import Role, UserRole
+
+    assert isinstance(session, AsyncSession)
+    stmt = (
+        select(Role.code)
+        .join(UserRole, UserRole.role_id == Role.id)
+        .where(UserRole.user_id == user_id)
+    )
+    codes = list((await session.execute(stmt)).scalars().all())
+    return codes if codes else ["ROLE-02"]
+
+
+async def transition_incident_status_db(
+    *,
+    incident_id: uuid.UUID,
+    target_status: str,
+) -> dict[str, object]:
+    """Enforce strict sequential transitions and persist status permanently in Supabase."""
+    target = target_status.strip().upper()
+    factory = get_session_factory()
+    async with factory() as session:
+        res = await session.execute(select(Incident).where(Incident.id == incident_id))
+        inc = res.scalar_one_or_none()
+        if inc is None:
+            raise LookupError("Incident not found.")
+
+        current = inc.status.upper()
+        if current == "RESOLVED":
+            raise ValueError("Incident is already RESOLVED and cannot be changed.")
+
+        expected_next = _ALLOWED_SEQUENTIAL_TRANSITIONS.get(current)
+        if expected_next != target:
+            raise ValueError(
+                f"Invalid transition {current} -> {target}. "
+                f"Next allowed status is {expected_next or 'NONE'}."
+            )
+
+        inc.status = target
+        await session.commit()
+        return {
+            "incident_id": str(inc.id),
+            "previous_status": current,
+            "status": target,
         }
