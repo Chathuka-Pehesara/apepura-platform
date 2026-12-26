@@ -16,7 +16,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { fetchPublicIncidents, type PublicIncidentPin } from "@/lib/api";
-import { useAuthSession } from "@/lib/auth";
+import { saveSession, useAuthSession } from "@/lib/auth";
 import {
   LK_AUTHORITIES,
   previewAuthorityRouting,
@@ -39,6 +39,7 @@ export default function AdminConsolePage() {
   // Moderation queue
   const [incidents, setIncidents] = useState<PublicIncidentPin[]>([]);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [actionKind, setActionKind] = useState<"success" | "error">("success");
 
   // AgentOps state
   const [agents, setAgents] = useState(INITIAL_AGENTS);
@@ -57,7 +58,7 @@ export default function AdminConsolePage() {
     });
   }, []);
 
-  async function transitionStatus(incidentId: string, targetStatus: string) {
+  async function transitionStatus(incidentId: string, refCode: string, targetStatus: string) {
     setActionMsg(null);
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -71,13 +72,26 @@ export default function AdminConsolePage() {
         setIncidents((prev) =>
           prev.map((inc) => (inc.id === incidentId ? { ...inc, status: targetStatus } : inc))
         );
-        setActionMsg(`Saved to database: updated status → ${targetStatus}`);
+        setActionKind("success");
+        const label =
+          targetStatus === "TRIAGED"
+            ? `Report ${refCode} has been marked as triaged.`
+            : targetStatus === "VERIFIED"
+              ? `Report ${refCode} has been verified.`
+              : `Report ${refCode} has been resolved and closed.`;
+        setActionMsg(label);
+      } else if (res.status === 401) {
+        saveSession(null);
+        setActionKind("error");
+        setActionMsg("Your session expired. Please sign in again.");
       } else {
         const err = (await res.json().catch(() => ({}))) as { detail?: string };
-        setActionMsg(err.detail ?? "Status transition not allowed or requires Admin sign-in.");
+        setActionKind("error");
+        setActionMsg(err.detail ?? "This status change is not allowed right now.");
       }
     } catch {
-      setActionMsg("Cannot reach backend API (http://localhost:8000).");
+      setActionKind("error");
+      setActionMsg("Could not reach the server. Please try again shortly.");
     }
   }
 
@@ -159,7 +173,18 @@ export default function AdminConsolePage() {
             </div>
 
             {actionMsg && (
-              <div style={{ marginTop: "14px", padding: "10px 14px", borderRadius: "10px", background: "#f0fdf4", color: "#166534", fontSize: "0.85rem", fontWeight: 500 }}>
+              <div
+                style={{
+                  marginTop: "14px",
+                  padding: "11px 14px",
+                  borderRadius: "10px",
+                  background: actionKind === "error" ? "#fef2f2" : "#f0fdf4",
+                  border: `1px solid ${actionKind === "error" ? "#fecaca" : "#bbf7d0"}`,
+                  color: actionKind === "error" ? "#991b1b" : "#166534",
+                  fontSize: "0.86rem",
+                  fontWeight: 500,
+                }}
+              >
                 {actionMsg}
               </div>
             )}
@@ -203,7 +228,7 @@ export default function AdminConsolePage() {
                                 className="btn-outline"
                                 disabled={!canTriage}
                                 style={{ opacity: canTriage ? 1 : 0.4, cursor: canTriage ? "pointer" : "not-allowed" }}
-                                onClick={() => transitionStatus(inc.id, "TRIAGED")}
+                                onClick={() => transitionStatus(inc.id, inc.reference_code, "TRIAGED")}
                               >
                                 Mark Triaged
                               </button>
@@ -212,7 +237,7 @@ export default function AdminConsolePage() {
                                 className="btn-outline"
                                 disabled={!canVerify}
                                 style={{ opacity: canVerify ? 1 : 0.4, cursor: canVerify ? "pointer" : "not-allowed" }}
-                                onClick={() => transitionStatus(inc.id, "VERIFIED")}
+                                onClick={() => transitionStatus(inc.id, inc.reference_code, "VERIFIED")}
                               >
                                 Verify
                               </button>
@@ -221,7 +246,7 @@ export default function AdminConsolePage() {
                                 className="btn-outline"
                                 disabled={!canResolve}
                                 style={{ opacity: canResolve ? 1 : 0.4, cursor: canResolve ? "pointer" : "not-allowed" }}
-                                onClick={() => transitionStatus(inc.id, "RESOLVED")}
+                                onClick={() => transitionStatus(inc.id, inc.reference_code, "RESOLVED")}
                               >
                                 Resolve
                               </button>

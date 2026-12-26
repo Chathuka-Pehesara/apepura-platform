@@ -20,12 +20,33 @@ export function isStaffRole(role: UserRole): boolean {
   return role === "MODERATOR" || role === "AUTHORITY" || role === "ADMIN";
 }
 
+function isJwtExpired(token: string | null | undefined): boolean {
+  if (!token) return false;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = atob(base64);
+    const payload = JSON.parse(json) as { exp?: number };
+    if (typeof payload.exp !== "number") return false;
+    return Date.now() >= payload.exp * 1000;
+  } catch {
+    return false;
+  }
+}
+
 export function getStoredSession(): SessionUser | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as SessionUser;
+    const parsed = JSON.parse(raw) as SessionUser;
+    if (parsed.accessToken && isJwtExpired(parsed.accessToken)) {
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(TOKEN_KEY);
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -57,9 +78,13 @@ export function useAuthSession() {
     setReady(true);
     window.addEventListener("apepura-auth-change", sync);
     window.addEventListener("storage", sync);
+    window.addEventListener("focus", sync);
+    const timer = window.setInterval(sync, 30_000);
     return () => {
       window.removeEventListener("apepura-auth-change", sync);
       window.removeEventListener("storage", sync);
+      window.removeEventListener("focus", sync);
+      window.clearInterval(timer);
     };
   }, []);
 

@@ -74,12 +74,62 @@ export function MapView({
           : inc.status === "VERIFIED" || inc.status === "TRIAGED"
             ? "#d97706"
             : "#dc2626";
+      const statusBg =
+        inc.status === "RESOLVED"
+          ? "#dcfce7"
+          : inc.status === "VERIFIED" || inc.status === "TRIAGED"
+            ? "#fef3c7"
+            : "#fee2e2";
+      const statusFg =
+        inc.status === "RESOLVED"
+          ? "#166534"
+          : inc.status === "VERIFIED" || inc.status === "TRIAGED"
+            ? "#92400e"
+            : "#b91c1c";
+      const reliablePct =
+        inc.reliability_score <= 1
+          ? Math.round(inc.reliability_score * 100)
+          : Math.round(inc.reliability_score);
+      const categoryLabel = inc.category_code
+        .replaceAll("_", " ")
+        .toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      const dateStr = new Date(inc.created_at).toLocaleDateString();
+
+      const esc = (v: string) =>
+        v.replace(/[&<>"']/g, (ch) =>
+          ch === "&" ? "&amp;" : ch === "<" ? "&lt;" : ch === ">" ? "&gt;" : ch === '"' ? "&quot;" : "&#39;"
+        );
+
+      const popupEl = document.createElement("div");
+      popupEl.className = "map-card-body";
+      popupEl.innerHTML = `
+        <div class="map-card-head">
+          <span class="map-card-ref">${esc(inc.reference_code)}</span>
+          <span class="map-card-status" style="background:${statusBg};color:${statusFg};">${esc(inc.status)}</span>
+        </div>
+        <div class="map-card-chips">
+          <span class="map-card-chip">${esc(inc.severity)}</span>
+          <span class="map-card-chip">${reliablePct}%</span>
+          <span class="map-card-chip">${esc(dateStr)}</span>
+        </div>
+        <div class="map-card-sub">
+          <span class="map-card-cat">${esc(categoryLabel)}</span>
+          <span class="map-card-coords">${inc.lat.toFixed(4)}, ${inc.lng.toFixed(4)}</span>
+        </div>
+        <a href="/incidents/${encodeURIComponent(inc.id)}" class="map-card-link">
+          View Details &amp; Photos →
+        </a>
+      `;
+
       new maplibregl.Marker({ color: markerColor })
         .setLngLat([inc.lng, inc.lat])
         .setPopup(
-          new maplibregl.Popup().setText(
-            `${inc.reference_code} — ${inc.road_name ?? "Reported Location"} (${inc.severity}, ${inc.status})`
-          )
+          new maplibregl.Popup({
+            offset: 22,
+            className: "apepura-popup",
+            maxWidth: "280px",
+          }).setDOMContent(popupEl)
         )
         .addTo(map);
     });
