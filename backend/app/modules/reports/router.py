@@ -40,6 +40,8 @@ _REPORTER_GUARD = require_roles(
     RoleCode.CONTRIBUTOR,
     RoleCode.MODERATOR,
     RoleCode.VERIFIED_REP,
+    RoleCode.SUPPORT_ADMIN,
+    RoleCode.SUPER_ADMIN,
 )
 _default_repo = InMemoryReportRepository()
 _default_audit = AuditService(store=InMemoryAuditStore())
