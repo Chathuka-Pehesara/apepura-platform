@@ -215,7 +215,7 @@ export function AppShell({ onLocaleChange, children }: AppShellProps) {
             </div>
 
             <div>
-              <h3 className="footer-heading">Explore</h3>
+              <h3 className="footer-heading">{t.footer.explore}</h3>
               <div className="footer-links">
                 <Link href="/" className="footer-link">{t.nav.liveMap}</Link>
                 <Link href="/report" className="footer-link">{t.nav.reportIssue}</Link>
@@ -229,9 +229,9 @@ export function AppShell({ onLocaleChange, children }: AppShellProps) {
             </div>
 
             <div style={{ display: "grid", gap: "10px" }}>
-              <h3 className="footer-heading" style={{ marginBottom: 0 }}>Privacy &amp; Language</h3>
+              <h3 className="footer-heading" style={{ marginBottom: 0 }}>{t.footer.privacyLanguage}</h3>
               <p style={{ margin: 0, fontSize: "0.83rem", color: "#64748b", lineHeight: 1.5 }}>
-                Private phone numbers and account details are never shown on the public map.
+                {t.footer.privacyNote}
               </p>
               <div className="footer-lang-row">
                 {(["en", "si", "ta"] as Locale[]).map((code) => (
@@ -251,8 +251,8 @@ export function AppShell({ onLocaleChange, children }: AppShellProps) {
           </div>
 
           <div className="footer-bottom">
-            <span>© {new Date().getFullYear()} ApePura — Independent Civic Platform for Sri Lanka</span>
-            <span>PDPA No. 9 of 2022 compliant</span>
+            <span>© {new Date().getFullYear()} {t.footer.tagline}</span>
+            <span>{t.footer.pdpa}</span>
           </div>
         </div>
       </footer>

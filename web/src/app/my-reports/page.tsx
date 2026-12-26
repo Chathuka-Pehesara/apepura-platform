@@ -209,7 +209,7 @@ export default function MyReportsAndPrivacyPage() {
               </span>
               <div>
                 <div className="metric-value">{rows.length}</div>
-                <div className="metric-label">Submitted Reports</div>
+                <div className="metric-label">{t.myReports.statSubmitted}</div>
               </div>
             </div>
             <div className="metric-card">
@@ -218,7 +218,7 @@ export default function MyReportsAndPrivacyPage() {
               </span>
               <div>
                 <div className="metric-value">{verifiedCount}</div>
-                <div className="metric-label">Verified</div>
+                <div className="metric-label">{t.myReports.statVerified}</div>
               </div>
             </div>
             <div className="metric-card">
@@ -227,7 +227,7 @@ export default function MyReportsAndPrivacyPage() {
               </span>
               <div>
                 <div className="metric-value">{openCount}</div>
-                <div className="metric-label">In Progress</div>
+                <div className="metric-label">{t.myReports.statInProgress}</div>
               </div>
             </div>
             <div className="metric-card">
@@ -235,8 +235,8 @@ export default function MyReportsAndPrivacyPage() {
                 <ShieldCheck size={18} />
               </span>
               <div>
-                <div className="metric-value">Private</div>
-                <div className="metric-label">Account Visibility</div>
+                <div className="metric-value">{t.myReports.privateValue}</div>
+                <div className="metric-label">{t.myReports.statVisibility}</div>
               </div>
             </div>
           </div>
@@ -245,15 +245,15 @@ export default function MyReportsAndPrivacyPage() {
           <div className="myreports-layout">
             <div className="card" style={{ padding: "24px", overflowX: "auto", display: "grid", gap: "16px" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-                <h2 style={{ margin: 0, fontSize: "1.1rem" }}>Your Submitted Reports</h2>
+                <h2 style={{ margin: 0, fontSize: "1.1rem" }}>{t.myReports.tableTitle}</h2>
                 <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-                  Showing {rows.length === 0 ? 0 : startIdx + 1}–{Math.min(startIdx + PAGE_SIZE, rows.length)} of {rows.length}
+                  {t.myReports.showing} {rows.length === 0 ? 0 : startIdx + 1}–{Math.min(startIdx + PAGE_SIZE, rows.length)} {t.myReports.of} {rows.length}
                 </span>
               </div>
 
               {loading ? (
                 <div style={{ padding: "24px", textAlign: "center", color: "var(--muted)", fontSize: "0.9rem" }}>
-                  Loading your reports...
+                  {t.myReports.loading}
                 </div>
               ) : loadError ? (
                 <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#fef2f2", color: "#991b1b", fontSize: "0.88rem" }}>
@@ -262,7 +262,7 @@ export default function MyReportsAndPrivacyPage() {
               ) : rows.length === 0 ? (
                 <div style={{ padding: "28px 18px", textAlign: "center", borderRadius: "14px", background: "#f8fafc", border: "1px dashed #cbd5e1", display: "grid", gap: "10px", justifyItems: "center" }}>
                   <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.9rem" }}>
-                    You have not submitted any reports yet.
+                    {t.myReports.empty}
                   </p>
                   <Link href="/report" className="btn-primary">
                     <PenSquare size={14} /> {t.nav.reportIssue}
@@ -273,39 +273,43 @@ export default function MyReportsAndPrivacyPage() {
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Reference</th>
-                        <th>Category / Location</th>
-                        <th>Status</th>
-                        <th>Submitted</th>
-                        <th>Action</th>
+                        <th>{t.myReports.colRef}</th>
+                        <th>{t.myReports.colCategory}</th>
+                        <th>{t.myReports.colStatus}</th>
+                        <th>{t.myReports.colSubmitted}</th>
+                        <th>{t.myReports.colAction}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {pagedRows.map((inc) => (
-                        <tr key={inc.id}>
-                          <td><strong>{inc.reference_code}</strong></td>
-                          <td>{inc.label}</td>
-                          <td><span className="badge">{inc.status}</span></td>
-                          <td style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
-                            {new Date(inc.created_at).toLocaleDateString()}
-                          </td>
-                          <td>
-                            <Link
-                              href={`/incidents/${inc.incident_id}`}
-                              className="btn-outline"
-                              style={{ padding: "5px 11px", fontSize: "0.78rem" }}
-                            >
-                              View &amp; Photos
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
+                      {pagedRows.map((inc) => {
+                        const catKey = inc.label.replaceAll(" ", "_").toUpperCase() as keyof typeof t.common.category;
+                        const statusKey = inc.status as keyof typeof t.common.status;
+                        return (
+                          <tr key={inc.id}>
+                            <td><strong>{inc.reference_code}</strong></td>
+                            <td>{t.common.category[catKey] ?? inc.label}</td>
+                            <td><span className="badge">{t.common.status[statusKey] ?? inc.status}</span></td>
+                            <td style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
+                              {new Date(inc.created_at).toLocaleDateString()}
+                            </td>
+                            <td>
+                              <Link
+                                href={`/incidents/${inc.incident_id}`}
+                                className="btn-outline"
+                                style={{ padding: "5px 11px", fontSize: "0.78rem" }}
+                              >
+                                {t.myReports.viewPhotos}
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
 
                   <div className="pagination-bar">
                     <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-                      Page {safePage} of {totalPages} (max {PAGE_SIZE} per page)
+                      {t.myReports.pageLabel} {safePage} {t.myReports.of} {totalPages} ({PAGE_SIZE} {t.myReports.maxPerPage})
                     </span>
                     <div style={{ display: "flex", gap: "8px" }}>
                       <button
@@ -314,7 +318,7 @@ export default function MyReportsAndPrivacyPage() {
                         disabled={safePage <= 1}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                       >
-                        <ChevronLeft size={14} /> Previous
+                        <ChevronLeft size={14} /> {t.myReports.prev}
                       </button>
                       <button
                         type="button"
@@ -322,7 +326,7 @@ export default function MyReportsAndPrivacyPage() {
                         disabled={safePage >= totalPages}
                         onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       >
-                        Next <ChevronRight size={14} />
+                        {t.myReports.next} <ChevronRight size={14} />
                       </button>
                     </div>
                   </div>

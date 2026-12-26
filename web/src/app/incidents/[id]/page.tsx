@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Camera, CheckCircle2, ImageIcon, MapPin, Upload } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MapView } from "@/components/MapView";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { compressImageToWebpOrJpeg } from "@/features/report/compressImage";
 import type { PublicIncidentPin } from "@/lib/api";
 import { useAuthSession } from "@/lib/auth";
@@ -31,6 +32,7 @@ interface IncidentDetail extends PublicIncidentPin {
 export default function IncidentDetailPage() {
   const params = useParams<{ id: string }>();
   const { user, isAuthenticated } = useAuthSession();
+  const { t } = useLocale();
   const [detail, setDetail] = useState<IncidentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -95,17 +97,17 @@ export default function IncidentDetailPage() {
       <div style={{ display: "grid", gap: "18px", width: "100%" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
           <Link href="/my-reports" className="btn-outline">
-            <ArrowLeft size={14} /> Back to My Reports
+            <ArrowLeft size={14} /> {t.detail.back}
           </Link>
         </div>
 
         {loading ? (
           <div className="card" style={{ padding: "36px", textAlign: "center", color: "var(--muted)" }}>
-            Loading report details...
+            {t.detail.loading}
           </div>
         ) : !detail ? (
           <div className="card" style={{ padding: "36px", textAlign: "center", color: "var(--muted)" }}>
-            Report not found or backend service is unavailable.
+            {t.detail.notFound}
           </div>
         ) : (
           <div className="myreports-layout">
@@ -115,29 +117,34 @@ export default function IncidentDetailPage() {
                   <div>
                     <h1 style={{ margin: 0, fontSize: "1.45rem" }}>{detail.reference_code}</h1>
                     <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "var(--muted)" }}>
-                      {detail.category_code.replaceAll("_", " ")} — Submitted{" "}
-                      {new Date(detail.created_at).toLocaleString()}
+                      {t.common.category[detail.category_code as keyof typeof t.common.category] ??
+                        detail.category_code.replaceAll("_", " ")}{" "}
+                      — {t.detail.submitted} {new Date(detail.created_at).toLocaleString()}
                     </p>
                   </div>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <span className="badge">{detail.status}</span>
-                    <span className="badge">{detail.severity}</span>
+                    <span className="badge">
+                      {t.common.status[detail.status as keyof typeof t.common.status] ?? detail.status}
+                    </span>
+                    <span className="badge">
+                      {t.common.severity[detail.severity as keyof typeof t.common.severity] ?? detail.severity}
+                    </span>
                   </div>
                 </div>
 
                 <div style={{ padding: "14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
                   <strong style={{ display: "block", fontSize: "0.78rem", color: "#64748b", textTransform: "uppercase", marginBottom: "4px" }}>
-                    Description
+                    {t.detail.description}
                   </strong>
                   <p style={{ margin: 0, fontSize: "0.94rem", color: "#0f172a", lineHeight: 1.55 }}>
-                    {detail.description || "No description provided."}
+                    {detail.description || t.detail.noDescription}
                   </p>
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.86rem", color: "#475569" }}>
                   <MapPin size={15} color="#14532d" />
                   <span>
-                    Coordinates: <strong>{detail.lat.toFixed(5)}, {detail.lng.toFixed(5)}</strong>
+                    {t.detail.coordinates}: <strong>{detail.lat.toFixed(5)}, {detail.lng.toFixed(5)}</strong>
                   </span>
                 </div>
               </div>
@@ -146,12 +153,12 @@ export default function IncidentDetailPage() {
               <div className="card" style={{ padding: "24px", display: "grid", gap: "14px" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
                   <h2 style={{ margin: 0, fontSize: "1.08rem", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <ImageIcon size={18} color="#14532d" /> Attached Photos ({detail.evidence?.length ?? 0})
+                    <ImageIcon size={18} color="#14532d" /> {t.detail.attachedPhotos} ({detail.evidence?.length ?? 0})
                   </h2>
                   {isAuthenticated && user?.accessToken && detail.report_id && (
                     <label className="btn-primary" style={{ cursor: uploading ? "wait" : "pointer", padding: "8px 16px", fontSize: "0.84rem" }}>
                       {uploading ? <Upload size={14} /> : <Camera size={14} />}
-                      {uploading ? "Uploading..." : "Attach Photo"}
+                      {uploading ? t.detail.uploading : t.detail.attachPhoto}
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -184,7 +191,7 @@ export default function IncidentDetailPage() {
 
                 {!detail.evidence || detail.evidence.length === 0 ? (
                   <div style={{ padding: "24px", borderRadius: "12px", background: "#f8fafc", border: "1px dashed #cbd5e1", textAlign: "center", color: "var(--muted)", fontSize: "0.88rem" }}>
-                    No photos attached yet. Click <strong>Attach Photo</strong> above to upload an image.
+                    {t.detail.noPhotos}
                   </div>
                 ) : (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: "12px" }}>
@@ -211,7 +218,7 @@ export default function IncidentDetailPage() {
             {/* Right Column: Exact Location Map */}
             <aside className="myreports-side">
               <div className="card" style={{ padding: "16px", display: "grid", gap: "10px" }}>
-                <strong style={{ fontSize: "0.92rem" }}>Reported Location</strong>
+                <strong style={{ fontSize: "0.92rem" }}>{t.detail.reportedLocation}</strong>
                 <MapView incidents={[detail]} center={[detail.lng, detail.lat]} zoom={14} />
               </div>
             </aside>

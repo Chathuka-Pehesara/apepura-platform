@@ -128,10 +128,65 @@
     "signInTitle": "Sign in to view your reports",
     "signInSub": "Track submitted road hazard reports and manage your privacy settings.",
     "title": "My Reports & Activity",
+    "statSubmitted": "Submitted Reports",
+    "statVerified": "Verified",
+    "statInProgress": "In Progress",
+    "statVisibility": "Account Visibility",
+    "privateValue": "Private",
+    "tableTitle": "Your Submitted Reports",
+    "showing": "Showing",
+    "of": "of",
+    "colRef": "Reference",
+    "colCategory": "Category / Location",
+    "colStatus": "Status",
+    "colSubmitted": "Submitted",
+    "colAction": "Action",
+    "viewPhotos": "View & Photos",
+    "pageLabel": "Page",
+    "maxPerPage": "per page",
+    "prev": "Previous",
+    "next": "Next",
+    "empty": "You have not submitted any reports yet.",
+    "loading": "Loading your reports...",
     "pdpaTitle": "PDPA Data Rights",
     "pdpaSub": "Exercise your rights under Sri Lanka's Personal Data Protection Act (PDPA No. 9 of 2022).",
     "exportData": "Export My Data",
     "eraseAccount": "Request Account Erasure"
+  },
+  "detail": {
+    "back": "Back to My Reports",
+    "submitted": "Submitted",
+    "description": "Description",
+    "noDescription": "No description provided.",
+    "coordinates": "Coordinates",
+    "attachedPhotos": "Attached Photos",
+    "attachPhoto": "Attach Photo",
+    "uploading": "Uploading...",
+    "noPhotos": "No photos attached yet. Click Attach Photo above to upload an image.",
+    "reportedLocation": "Reported Location",
+    "loading": "Loading report details...",
+    "notFound": "Report not found or backend service is unavailable."
+  },
+  "common": {
+    "status": {
+      "REPORTED": "Reported",
+      "OPEN": "Open",
+      "TRIAGED": "Triaged",
+      "VERIFIED": "Verified",
+      "IN_PROGRESS": "In Progress",
+      "RESOLVED": "Resolved"
+    },
+    "severity": {
+      "LOW": "Low",
+      "MEDIUM": "Medium",
+      "HIGH": "High",
+      "CRITICAL": "Critical"
+    },
+    "category": {
+      "ROAD_INFRASTRUCTURE": "Road Infrastructure",
+      "ROAD_DAMAGE": "Road Damage",
+      "FLOODING_DRAINAGE": "Flooding & Drainage"
+    }
   },
   "admin": {
     "title": "Admin & Verification Console",
@@ -142,5 +197,12 @@
     "tabAgents": "Assistants & Routing",
     "tabMcp": "Safety & Integrations",
     "tabAuthorities": "LK Authorities"
+  },
+  "footer": {
+    "explore": "Explore",
+    "privacyLanguage": "Privacy & Language",
+    "privacyNote": "Private phone numbers and account details are never shown on the public map.",
+    "tagline": "ApePura — Independent Civic Platform for Sri Lanka",
+    "pdpa": "PDPA No. 9 of 2022 compliant"
   }
 }
