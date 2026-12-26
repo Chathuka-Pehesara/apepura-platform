@@ -36,6 +36,8 @@ export default function ReportWizardPage() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [statusKind, setStatusKind] = useState<"success" | "error" | "info">("info");
   const [compressedInfo, setCompressedInfo] = useState<string | null>(null);
+  const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
+  const [photoName, setPhotoName] = useState<string>("photo.jpg");
 
   const authorityPreview = useMemo(
     () => previewAuthorityRouting(roadClass, "Colombo"),
@@ -122,6 +124,8 @@ export default function ReportWizardPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     const blob = await compressImageToWebpOrJpeg(file);
+    setPhotoBlob(blob);
+    setPhotoName(file.name || "photo.jpg");
     setCompressedInfo(`Photo ready (${(blob.size / 1024).toFixed(0)} KB — private details removed)`);
   }
 
@@ -181,9 +185,30 @@ export default function ReportWizardPage() {
         }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { reference_code: string };
+        const data = (await res.json()) as {
+          report_id: string;
+          incident_id: string;
+          reference_code: string;
+        };
+        let photoNote = "";
+        if (photoBlob && user?.accessToken) {
+          const form = new FormData();
+          form.append("file", photoBlob, photoName);
+          const upRes = await fetch(`${API_BASE}/reports/${data.report_id}/photos`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${user.accessToken}` },
+            body: form,
+          }).catch(() => null);
+          photoNote = upRes?.ok
+            ? " Photo uploaded!"
+            : " (Report saved, but photo upload needs SUPABASE_SERVICE_ROLE_KEY in .env.)";
+        }
+        setPhotoBlob(null);
+        setCompressedInfo(null);
         setStatusKind("success");
-        setStatusMsg(`Thank you! Your report has been submitted. Reference: ${data.reference_code}`);
+        setStatusMsg(
+          `Thank you! Your report has been submitted. Reference: ${data.reference_code}.${photoNote}`
+        );
       } else if (res.status === 401) {
         signOut();
         setStatusKind("error");

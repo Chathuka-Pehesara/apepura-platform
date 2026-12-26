@@ -24,6 +24,7 @@ const PAGE_SIZE = 5;
 
 interface MyReportRow {
   id: string;
+  incident_id: string;
   reference_code: string;
   label: string;
   status: string;
@@ -61,6 +62,7 @@ export default function MyReportsAndPrivacyPage() {
     if (user.isPreview || !user.accessToken) {
       const local = getStoredPreviewReports().map((r) => ({
         id: r.id,
+        incident_id: r.id,
         reference_code: r.reference_code,
         label: r.road_name ?? r.category_code,
         status: r.status,
@@ -96,6 +98,7 @@ export default function MyReportsAndPrivacyPage() {
           .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
           .map((item) => ({
             id: item.report_id,
+            incident_id: item.incident_id,
             reference_code: item.reference_code,
             label: item.category_code.replaceAll("_", " "),
             status: item.status,
@@ -274,6 +277,7 @@ export default function MyReportsAndPrivacyPage() {
                         <th>Category / Location</th>
                         <th>Status</th>
                         <th>Submitted</th>
+                        <th>Action</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -284,6 +288,15 @@ export default function MyReportsAndPrivacyPage() {
                           <td><span className="badge">{inc.status}</span></td>
                           <td style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
                             {new Date(inc.created_at).toLocaleDateString()}
+                          </td>
+                          <td>
+                            <Link
+                              href={`/incidents/${inc.incident_id}`}
+                              className="btn-outline"
+                              style={{ padding: "5px 11px", fontSize: "0.78rem" }}
+                            >
+                              View &amp; Photos
+                            </Link>
                           </td>
                         </tr>
                       ))}

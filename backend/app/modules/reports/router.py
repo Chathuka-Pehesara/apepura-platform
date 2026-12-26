@@ -2,13 +2,17 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from app.core.audit import AuditService, InMemoryAuditStore
 from app.core.config import get_settings
 from app.core.rate_limit import RateLimitRule, rate_limit_dependency
 from app.core.rbac import Principal, RoleCode, require_roles
-from app.core.supabase_repo import create_report_and_incident_db, list_my_reports_db
+from app.core.supabase_repo import (
+    create_report_and_incident_db,
+    list_my_reports_db,
+    upload_report_photo_db,
+)
 from app.modules.geo.service import (
     AdminBoundaryHit,
     GeoOutOfBoundsError,
@@ -134,3 +138,42 @@ async def list_my_reports(
     if get_settings().environment != "test":
         return await list_my_reports_db(principal.user_id)
     return service.list_my_reports(principal.user_id)
+
+
+_ALLOWED_IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
+_MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+
+@router.post(
+    "/{report_id}/photos",
+    summary="Upload Photo to Your Own Report (Supabase Storage)",
+)
+async def upload_report_photo(
+    report_id: uuid.UUID,
+    file: UploadFile = File(...),  # noqa: B008
+    principal: Principal = Depends(_REPORTER_GUARD),  # noqa: B008
+) -> dict[str, object]:
+    """Attach a photo to a report owned by the signed-in user and persist in Supabase Storage."""
+    assert principal.user_id is not None
+    content_type = (file.content_type or "image/jpeg").lower()
+    if content_type not in _ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=415, detail="Only JPEG, PNG, and WebP images are supported."
+        )
+    data = await file.read()
+    if not data or len(data) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Image must be between 1 byte and 5 MB.")
+    try:
+        return await upload_report_photo_db(
+            report_id=report_id,
+            owner_id=principal.user_id,
+            file_bytes=data,
+            content_type=content_type,
+            filename=file.filename or "photo.jpg",
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc

@@ -29,12 +29,24 @@ class NearbyIncidentItem(PublicIncidentPin):
     distance_m: float
 
 
+class EvidencePhotoItem(BaseModel):
+    """Public/owner-safe image attachment metadata for an incident."""
+
+    id: uuid.UUID
+    url: str
+    media_type: str
+    created_at: datetime
+
+
 class IncidentDetailResponse(PublicIncidentPin):
     """Detailed public incident view (API-014)."""
 
     evidence_count: int = 0
     confirmation_count: int = 0
     is_ai_triaged: bool = False
+    description: str | None = None
+    report_id: uuid.UUID | None = None
+    evidence: list[EvidencePhotoItem] = []
 
 
 class IncidentTimelineEvent(BaseModel):

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.core.audit import AuditService, InMemoryAuditStore
 from app.core.config import get_settings
 from app.core.rbac import Principal, RoleCode, require_roles
-from app.core.supabase_repo import list_public_incidents_db
+from app.core.supabase_repo import get_incident_detail_db, list_public_incidents_db
 from app.modules.incidents.fsm import (
     IncidentStateMachine,
     IncidentStatus,
@@ -108,6 +108,11 @@ async def get_incident_detail(
     service: IncidentReadService = Depends(get_incident_read_service),  # noqa: B008
 ) -> IncidentDetailResponse:
     """Return anonymized incident detail (zero reporter PII)."""
+    if get_settings().environment != "test":
+        detail = await get_incident_detail_db(incident_id)
+        if detail is None:
+            raise HTTPException(status_code=404, detail="Incident not found.")
+        return detail  # type: ignore[return-value]
     try:
         return service.get_detail(incident_id)
     except IncidentNotFoundError as exc:

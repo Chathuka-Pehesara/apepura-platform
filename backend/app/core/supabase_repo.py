@@ -12,6 +12,7 @@ from sqlalchemy import cast, func, select
 from app.core.database import generate_uuid7, get_session_factory
 from app.core.models import User
 from app.modules.auth.schemas import AuthUserSummary
+from app.modules.geo import models as _geo_models  # noqa: F401
 from app.modules.incidents.models import CitizenReport, Incident, IncidentCategory
 from app.modules.incidents.schemas import PublicIncidentPin
 from app.modules.reports.schemas import MyReportSummary, ReportCreatedResponse, ReportCreatePayload
@@ -290,3 +291,176 @@ async def list_public_incidents_db(limit: int = 50) -> list[PublicIncidentPin]:
             )
             for row in rows
         ]
+
+
+def build_supabase_public_url(storage_key: str) -> str:
+    """Build the public object URL for a Supabase Storage object."""
+    from app.core.config import get_settings
+
+    cfg = get_settings()
+    base = cfg.supabase_url.rstrip("/")
+    bucket = cfg.supabase_storage_bucket
+    return f"{base}/storage/v1/object/public/{bucket}/{storage_key}"
+
+
+async def get_incident_detail_db(incident_id: uuid.UUID) -> object | None:
+    """Fetch full incident details, linked report text, and attached photos from Supabase."""
+    from app.modules.incidents.models import Evidence
+    from app.modules.incidents.schemas import EvidencePhotoItem, IncidentDetailResponse
+
+    factory = get_session_factory()
+    async with factory() as session:
+        lat_expr = func.ST_Y(cast(Incident.public_geom, Geometry))
+        lng_expr = func.ST_X(cast(Incident.public_geom, Geometry))
+        stmt = (
+            select(
+                Incident.id,
+                Incident.reference_code,
+                IncidentCategory.code,
+                Incident.sub_category_code,
+                Incident.status,
+                Incident.severity,
+                lat_expr.label("lat"),
+                lng_expr.label("lng"),
+                Incident.adm3_pcode,
+                Incident.reliability_score,
+                Incident.is_ai_triaged,
+                Incident.created_at,
+            )
+            .join(IncidentCategory, Incident.category_id == IncidentCategory.id)
+            .where(Incident.id == incident_id)
+        )
+        row = (await session.execute(stmt)).first()
+        if row is None:
+            return None
+
+        rep_res = await session.execute(
+            select(CitizenReport)
+            .where(CitizenReport.incident_id == incident_id)
+            .order_by(CitizenReport.created_at.asc())
+            .limit(1)
+        )
+        first_report = rep_res.scalar_one_or_none()
+
+        ev_res = await session.execute(
+            select(Evidence)
+            .where(Evidence.incident_id == incident_id)
+            .order_by(Evidence.created_at.desc())
+        )
+        evidence_rows = ev_res.scalars().all()
+        photos = [
+            EvidencePhotoItem(
+                id=ev.id,
+                url=build_supabase_public_url(ev.storage_key),
+                media_type=ev.media_type,
+                created_at=ev.created_at,
+            )
+            for ev in evidence_rows
+        ]
+
+        return IncidentDetailResponse(
+            id=row.id,
+            reference_code=row.reference_code,
+            category_code=row.code,
+            sub_category_code=row.sub_category_code,
+            status=row.status,
+            severity=row.severity,
+            lat=float(row.lat),
+            lng=float(row.lng),
+            adm3_pcode=row.adm3_pcode,
+            road_name=f"{float(row.lat):.4f}, {float(row.lng):.4f}",
+            reliability_score=int(row.reliability_score),
+            created_at=row.created_at,
+            evidence_count=len(photos),
+            confirmation_count=0,
+            is_ai_triaged=bool(row.is_ai_triaged),
+            description=first_report.raw_text if first_report else None,
+            report_id=first_report.id if first_report else None,
+            evidence=photos,
+        )
+
+
+async def upload_report_photo_db(
+    *,
+    report_id: uuid.UUID,
+    owner_id: uuid.UUID,
+    file_bytes: bytes,
+    content_type: str,
+    filename: str,
+) -> dict[str, object]:
+    """Upload a photo to Supabase Storage and save an Evidence row linked to the report."""
+    import hashlib
+
+    import httpx
+
+    from app.core.config import get_settings
+    from app.modules.incidents.models import Evidence
+
+    cfg = get_settings()
+    if not cfg.supabase_url or not cfg.supabase_service_role_key:
+        raise RuntimeError(
+            "Supabase Storage is not configured. "
+            "Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env."
+        )
+
+    factory = get_session_factory()
+    async with factory() as session:
+        rep_res = await session.execute(select(CitizenReport).where(CitizenReport.id == report_id))
+        report = rep_res.scalar_one_or_none()
+        if report is None or report.incident_id is None:
+            raise LookupError("Report not found.")
+        if report.reporter_id != owner_id:
+            raise PermissionError("You can only attach photos to your own reports.")
+
+        ext = "jpg"
+        if "png" in content_type:
+            ext = "png"
+        elif "webp" in content_type:
+            ext = "webp"
+        elif "." in filename:
+            ext = filename.rsplit(".", 1)[-1].lower()[:5]
+
+        evidence_id = generate_uuid7()
+        storage_key = f"reports/{report.id}/{evidence_id}.{ext}"
+        upload_url = (
+            f"{cfg.supabase_url.rstrip('/')}/storage/v1/object/"
+            f"{cfg.supabase_storage_bucket}/{storage_key}"
+        )
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                upload_url,
+                headers={
+                    "Authorization": f"Bearer {cfg.supabase_service_role_key}",
+                    "apikey": cfg.supabase_service_role_key,
+                    "Content-Type": content_type,
+                    "x-upsert": "true",
+                },
+                content=file_bytes,
+            )
+        if resp.status_code not in {200, 201}:
+            raise RuntimeError(
+                f"Supabase Storage upload failed ({resp.status_code}): {resp.text[:200]}"
+            )
+
+        now = datetime.now(UTC)
+        digest = hashlib.sha256(file_bytes).hexdigest()
+        ev = Evidence(
+            id=evidence_id,
+            report_id=report.id,
+            incident_id=report.incident_id,
+            media_type="IMAGE",
+            storage_key=storage_key,
+            scan_status="CLEAN",
+            sha256_hash=digest,
+            created_at=now,
+        )
+        session.add(ev)
+        await session.commit()
+
+        return {
+            "id": str(evidence_id),
+            "url": build_supabase_public_url(storage_key),
+            "media_type": "IMAGE",
+            "created_at": now.isoformat(),
+        }

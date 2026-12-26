@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     smtp_from_email: str = ""
     smtp_use_tls: bool = True
 
+    # Supabase Storage (for permanent image/evidence uploads)
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_storage_bucket: str = "apepura-media"
+
 
 @lru_cache
 def get_settings() -> Settings:
