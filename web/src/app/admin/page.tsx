@@ -27,7 +27,12 @@ const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/
 
 type AdminTab = "queue" | "agents" | "mcp" | "authorities";
 
-const INITIAL_AGENTS: Array<{ id: string; name: string; skills: string; enabled: boolean }> = [];
+interface AgentItem {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+}
 
 const MCP_SERVERS: Array<{ id: string; name: string; tools: string; status: string }> = [];
 
@@ -42,7 +47,8 @@ export default function AdminConsolePage() {
   const [actionKind, setActionKind] = useState<"success" | "error">("success");
 
   // AgentOps state
-  const [agents, setAgents] = useState(INITIAL_AGENTS);
+  const [agents, setAgents] = useState<AgentItem[]>([]);
+  const [agentsLoading, setAgentsLoading] = useState(false);
   const [testRoadClass, setTestRoadClass] = useState("A");
   const [testAdm3, setTestAdm3] = useState("Colombo");
   const [testAdm4, setTestAdm4] = useState("");
@@ -57,6 +63,31 @@ export default function AdminConsolePage() {
       setIncidents(live);
     });
   }, []);
+
+  useEffect(() => {
+    if (!isStaff || !user?.accessToken) return;
+    let cancelled = false;
+    setAgentsLoading(true);
+    fetch(`${API_BASE}/agents`, {
+      headers: { Authorization: `Bearer ${user.accessToken}` },
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.ok) {
+          setAgents((await res.json()) as AgentItem[]);
+        } else if (res.status === 401) {
+          saveSession(null);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setAgentsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isStaff, user?.accessToken]);
 
   async function transitionStatus(incidentId: string, refCode: string, targetStatus: string) {
     setActionMsg(null);
@@ -96,11 +127,8 @@ export default function AdminConsolePage() {
   }
 
   async function toggleAgent(agentId: string, nextEnabled: boolean) {
-    setAgents((prev) => prev.map((a) => (a.id === agentId ? { ...a, enabled: nextEnabled } : a)));
-    if (user?.isPreview) {
-      setActionMsg(`Preview kill-switch: ${agentId} → ${nextEnabled ? "ENABLED" : "DISABLED"}`);
-      return;
-    }
+    const prev = agents;
+    setAgents((list) => list.map((a) => (a.id === agentId ? { ...a, enabled: nextEnabled } : a)));
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`;
@@ -109,13 +137,24 @@ export default function AdminConsolePage() {
         headers,
         body: JSON.stringify({ enabled: nextEnabled }),
       });
-      setActionMsg(
-        res.ok
-          ? `${agentId} kill-switch updated → ${nextEnabled ? "ENABLED" : "DISABLED"}`
-          : `Backend returned ${res.status} (Super Admin role required).`
-      );
+      if (res.ok) {
+        const label = prev.find((a) => a.id === agentId)?.name ?? agentId;
+        setActionKind("success");
+        setActionMsg(`${label} is now ${nextEnabled ? "enabled" : "disabled"}.`);
+      } else if (res.status === 401) {
+        setAgents(prev);
+        saveSession(null);
+        setActionKind("error");
+        setActionMsg("Your session expired. Please sign in again.");
+      } else {
+        setAgents(prev);
+        setActionKind("error");
+        setActionMsg("Administrator permission is required to change assistant settings.");
+      }
     } catch {
-      setActionMsg(`Updated locally (${agentId} → ${nextEnabled ? "ENABLED" : "DISABLED"}).`);
+      setAgents(prev);
+      setActionKind("error");
+      setActionMsg("Could not reach the server. Please try again shortly.");
     }
   }
 
@@ -264,41 +303,50 @@ export default function AdminConsolePage() {
           {activeTab === "agents" && (
             <div style={{ display: "grid", gap: "16px", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))" }}>
               <div className="card" style={{ padding: "24px" }}>
-                <h2 style={{ margin: "0 0 12px", fontSize: "1.1rem" }}>Agent Kill-Switches (TASK-040)</h2>
-                <div style={{ display: "grid", gap: "10px" }}>
-                  {agents.map((ag) => (
-                    <div
-                      key={ag.id}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        padding: "12px",
-                        border: "1px solid var(--border)",
-                        borderRadius: "12px",
-                        gap: "12px",
-                      }}
-                    >
-                      <div>
-                        <strong style={{ fontSize: "0.9rem" }}>{ag.id} — {ag.name}</strong>
-                        <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>Skills: {ag.skills}</div>
-                      </div>
-                      <button
-                        type="button"
-                        className={ag.enabled ? "btn-outline" : "btn-danger-outline"}
-                        onClick={() => toggleAgent(ag.id, !ag.enabled)}
+                <h2 style={{ margin: "0 0 6px", fontSize: "1.1rem" }}>Assistant Controls</h2>
+                <p style={{ margin: "0 0 14px", fontSize: "0.82rem", color: "var(--muted)" }}>
+                  Turn individual assistants on or off anytime. The platform keeps working normally even when all assistants are disabled.
+                </p>
+                {agentsLoading ? (
+                  <p style={{ color: "var(--muted)", fontSize: "0.86rem" }}>Loading assistants...</p>
+                ) : agents.length === 0 ? (
+                  <p style={{ color: "var(--muted)", fontSize: "0.86rem" }}>No assistants available from the server.</p>
+                ) : (
+                  <div style={{ display: "grid", gap: "10px" }}>
+                    {agents.map((ag) => (
+                      <div
+                        key={ag.id}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          padding: "12px",
+                          border: "1px solid var(--border)",
+                          borderRadius: "12px",
+                          gap: "12px",
+                        }}
                       >
-                        <Power size={13} /> {ag.enabled ? "Enabled" : "Disabled"}
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                        <div>
+                          <strong style={{ fontSize: "0.9rem" }}>{ag.name}</strong>
+                          <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>{ag.description}</div>
+                        </div>
+                        <button
+                          type="button"
+                          className={ag.enabled ? "btn-outline" : "btn-danger-outline"}
+                          onClick={() => toggleAgent(ag.id, !ag.enabled)}
+                        >
+                          <Power size={13} /> {ag.enabled ? "Enabled" : "Disabled"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="card" style={{ padding: "24px" }}>
-                <h2 style={{ margin: "0 0 6px", fontSize: "1.1rem" }}>Live Authority Router (AG-004 / SK-005)</h2>
+                <h2 style={{ margin: "0 0 6px", fontSize: "1.1rem" }}>Road Authority Checker</h2>
                 <p style={{ margin: "0 0 14px", fontSize: "0.82rem", color: "var(--muted)" }}>
-                  Verify TASK-046 routing logic. AI proposals are always labeled <code>is_confirmed: false</code>.
+                  Preview which Sri Lankan authority likely manages a road. Every suggestion requires human confirmation.
                 </p>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "12px" }}>
                   <label style={{ fontSize: "0.82rem", fontWeight: 600 }}>
@@ -332,7 +380,7 @@ export default function AdminConsolePage() {
                 <div style={{ padding: "14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid var(--border)" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
                     <strong style={{ fontSize: "0.92rem", color: "#14532d" }}>{authorityResult.authorityName}</strong>
-                    <span className="preview-chip">is_confirmed: false</span>
+                    <span className="preview-chip">Pending Human Review</span>
                   </div>
                   <div style={{ fontSize: "0.82rem", color: "var(--muted)", marginTop: "6px" }}>
                     Type: <strong>{authorityResult.authorityType}</strong> &nbsp;|&nbsp; Confidence: <strong>{Math.round(authorityResult.confidence * 100)}%</strong>

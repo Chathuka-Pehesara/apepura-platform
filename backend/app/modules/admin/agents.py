@@ -40,6 +40,26 @@ class AgentToggleResponse(BaseModel):
     enabled: bool
 
 
+class AgentSummary(BaseModel):
+    """Live agent metadata and kill-switch state (GET /api/v1/agents)."""
+
+    id: str
+    name: str
+    description: str
+    enabled: bool
+
+
+_AGENT_METADATA: dict[str, tuple[str, str]] = {
+    "AG-001": ("Intake & Triage", "Classifies incoming reports in Sinhala, Tamil, and English."),
+    "AG-002": ("Damage Analysis", "Reviews attached photos and estimates urgency level."),
+    "AG-003": ("Duplicate Finder", "Groups nearby reports describing the same hazard."),
+    "AG-004": ("Authority Routing", "Suggests the likely responsible Sri Lankan road authority."),
+    "AG-005": ("Report Drafter", "Prepares structured dossiers for moderator approval."),
+    "AG-006": ("Repair Checker", "Compares before/after photos to assist closure review."),
+    "AG-007": ("Pattern Insights", "Finds recurring corridor drainage and flooding risks."),
+}
+
+
 @dataclass
 class AgentOpsService:
     """Manages agent execution visibility, retriggers, and kill-switches (BR-007)."""
@@ -49,6 +69,17 @@ class AgentOpsService:
     _enabled_map: dict[str, bool] = field(
         default_factory=lambda: {f"AG-00{i}": True for i in range(1, 8)}
     )
+
+    def list_agents(self) -> list[AgentSummary]:
+        return [
+            AgentSummary(
+                id=agent_id,
+                name=_AGENT_METADATA.get(agent_id, (agent_id, ""))[0],
+                description=_AGENT_METADATA.get(agent_id, (agent_id, ""))[1],
+                enabled=enabled,
+            )
+            for agent_id, enabled in sorted(self._enabled_map.items())
+        ]
 
     def list_executions(self) -> list[AgentExecutionSummary]:
         return list(self._executions)
@@ -91,6 +122,19 @@ _ADMIN_GUARD = require_roles(RoleCode.SUPPORT_ADMIN, RoleCode.SUPER_ADMIN)
 def get_agent_ops_service() -> AgentOpsService:
     """Dependency providing AgentOpsService."""
     return _default_ops
+
+
+@router.get(
+    "",
+    response_model=list[AgentSummary],
+    summary="List Registered Assistants and Status",
+)
+async def list_agents(
+    principal: Principal = Depends(_ADMIN_GUARD),  # noqa: B008
+    service: AgentOpsService = Depends(get_agent_ops_service),  # noqa: B008
+) -> list[AgentSummary]:
+    _ = principal
+    return service.list_agents()
 
 
 @router.get(
