@@ -13,6 +13,7 @@ from app.core.supabase_repo import (
     list_my_reports_db,
     upload_report_photo_db,
 )
+from app.modules.admin.agent_runner import run_live_triage
 from app.modules.geo.service import (
     AdminBoundaryHit,
     GeoOutOfBoundsError,
@@ -84,10 +85,13 @@ async def submit_report(
     assert principal.user_id is not None
     cfg = get_settings()
     if cfg.environment != "test":
+        road_class = str(payload.category_attributes.get("road_class", "R"))
+        triage = run_live_triage(raw_text=payload.raw_text, road_class=road_class)
         return await create_report_and_incident_db(
             reporter_id=principal.user_id,
             payload=payload,
             ai_enabled=cfg.ai_enabled,
+            triage_result=triage,
         )
     try:
         created = service.submit_report(reporter_id=principal.user_id, payload=payload)

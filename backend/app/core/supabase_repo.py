@@ -120,6 +120,7 @@ async def create_report_and_incident_db(
     reporter_id: uuid.UUID,
     payload: ReportCreatePayload,
     ai_enabled: bool = False,
+    triage_result: dict[str, object] | None = None,
 ) -> ReportCreatedResponse:
     """Persist CitizenReport + Incident with PostGIS coordinates atomically in Supabase."""
     now = datetime.now(UTC)
@@ -185,17 +186,27 @@ async def create_report_and_incident_db(
         report_id = generate_uuid7()
         ref_code = f"R2R-{incident_id.hex[-7:].upper()}"
 
+        merged_attrs = dict(payload.category_attributes)
+        if triage_result:
+            merged_attrs["agent_triage"] = triage_result
+
+        sev_raw = triage_result.get("severity") if triage_result else None
+        sev_score_raw = triage_result.get("severity_score") if triage_result else None
+        rel_score_raw = triage_result.get("reliability_score") if triage_result else None
+        sub_cat_raw = triage_result.get("sub_category_code") if triage_result else None
+
         incident = Incident(
             id=incident_id,
             reference_code=ref_code,
             category_id=category.id,
+            sub_category_code=str(sub_cat_raw) if isinstance(sub_cat_raw, str) else None,
             status="REPORTED",
-            severity="MEDIUM",
-            severity_score=50,
-            reliability_score=50,
+            severity=str(sev_raw) if isinstance(sev_raw, str) else "MEDIUM",
+            severity_score=int(sev_score_raw) if isinstance(sev_score_raw, int) else 50,
+            reliability_score=int(rel_score_raw) if isinstance(rel_score_raw, int) else 50,
             public_geom=point,
-            category_attributes=payload.category_attributes,
-            is_ai_triaged=False,
+            category_attributes=merged_attrs,
+            is_ai_triaged=bool(triage_result.get("is_ai_triaged")) if triage_result else False,
             created_at=now,
         )
         session.add(incident)

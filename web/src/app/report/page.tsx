@@ -182,6 +182,7 @@ export default function ReportWizardPage() {
           location_source: "MANUAL_PIN",
           raw_text: rawText,
           language: locale,
+          category_attributes: { road_class: roadClass },
         }),
       });
       if (res.ok) {
