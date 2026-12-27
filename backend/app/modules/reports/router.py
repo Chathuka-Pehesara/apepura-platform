@@ -10,10 +10,12 @@ from app.core.rate_limit import RateLimitRule, rate_limit_dependency
 from app.core.rbac import Principal, RoleCode, require_roles
 from app.core.supabase_repo import (
     create_report_and_incident_db,
+    find_nearby_open_incidents_db,
     list_my_reports_db,
     upload_report_photo_db,
 )
 from app.modules.admin.agent_runner import run_live_triage
+from app.modules.admin.agents import get_agent_ops_service
 from app.modules.geo.service import (
     AdminBoundaryHit,
     GeoOutOfBoundsError,
@@ -87,6 +89,21 @@ async def submit_report(
     if cfg.environment != "test":
         road_class = str(payload.category_attributes.get("road_class", "R"))
         triage = run_live_triage(raw_text=payload.raw_text, road_class=road_class)
+        if get_agent_ops_service().is_enabled("AG-003"):
+            try:
+                nearby = await find_nearby_open_incidents_db(
+                    lat=payload.lat, lng=payload.lng, radius_m=100, limit=5
+                )
+                triage["possible_duplicates"] = [
+                    {
+                        "id": str(item["id"]),
+                        "reference_code": str(item["reference_code"]),
+                        "distance_m": float(str(item["distance_m"])),
+                    }
+                    for item in nearby
+                ]
+            except Exception:
+                triage["possible_duplicates"] = []
         return await create_report_and_incident_db(
             reporter_id=principal.user_id,
             payload=payload,

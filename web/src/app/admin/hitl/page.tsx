@@ -1,35 +1,95 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, FileCheck2, Lock, XCircle } from "lucide-react";
+import { CheckCircle2, FileCheck2, Lock, RefreshCw, XCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useAuthSession } from "@/lib/auth";
 
-interface DossierItem {
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
+
+interface DossierDraftApi {
   id: string;
-  reference: string;
-  authority: string;
+  incident_id: string;
+  reference_code: string;
+  recipient_authority: string;
   subject: string;
+  body_markdown: string;
   status: "DRAFT_PENDING_APPROVAL" | "APPROVED_READY_TO_SEND" | "REJECTED";
-  evidenceCount: number;
-  confirmations: number;
+  created_at: string;
 }
 
-const INITIAL_DOSSIERS: DossierItem[] = [];
-
 export default function AdminHitlPage() {
-  const { isStaff, ready } = useAuthSession();
-  const [dossiers, setDossiers] = useState(INITIAL_DOSSIERS);
+  const { user, isStaff, ready } = useAuthSession();
+  const [dossiers, setDossiers] = useState<DossierDraftApi[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [actingId, setActingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedbackKind, setFeedbackKind] = useState<"success" | "error">("success");
 
-  function decide(id: string, nextStatus: DossierItem["status"]) {
-    setDossiers((prev) => prev.map((d) => (d.id === id ? { ...d, status: nextStatus } : d)));
-    setFeedback(
-      nextStatus === "APPROVED_READY_TO_SEND"
-        ? "Dossier approved and queued for dispatch."
-        : "Dossier rejected and returned for editing."
-    );
+  const accessToken = user?.accessToken ?? null;
+
+  const loadPending = useCallback(async () => {
+    if (!accessToken || !isStaff) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/dossiers/pending`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+      });
+      if (res.ok) {
+        setDossiers((await res.json()) as DossierDraftApi[]);
+      } else {
+        setFeedbackKind("error");
+        setFeedback("Could not load pending dossiers right now.");
+      }
+    } catch {
+      setFeedbackKind("error");
+      setFeedback("Could not reach the server to load pending dossiers.");
+    } finally {
+      setLoading(false);
+    }
+  }, [accessToken, isStaff]);
+
+  useEffect(() => {
+    if (ready && isStaff && accessToken) {
+      void loadPending();
+    }
+  }, [ready, isStaff, accessToken, loadPending]);
+
+  async function decide(incidentId: string, action: "approve" | "reject") {
+    if (!accessToken) return;
+    setActingId(incidentId);
+    setFeedback(null);
+    try {
+      const res = await fetch(`${API_BASE}/dossiers/${incidentId}/${action}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: action === "reject" ? JSON.stringify({ reason: "Returned for review by moderator." }) : undefined,
+      });
+      if (res.ok) {
+        const updated = (await res.json()) as DossierDraftApi;
+        setDossiers((prev) => prev.map((d) => (d.incident_id === incidentId ? updated : d)));
+        setFeedbackKind("success");
+        setFeedback(
+          action === "approve"
+            ? `${updated.reference_code} approved and queued for dispatch.`
+            : `${updated.reference_code} rejected and returned for editing.`
+        );
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { detail?: string };
+        setFeedbackKind("error");
+        setFeedback(err.detail ?? "Could not update dossier status.");
+      }
+    } catch {
+      setFeedbackKind("error");
+      setFeedback("Network error while updating dossier status.");
+    } finally {
+      setActingId(null);
+    }
   }
 
   return (
@@ -61,45 +121,77 @@ export default function AdminHitlPage() {
                 </p>
               </div>
             </div>
-            <Link href="/admin" className="btn-outline">Back to Admin Console</Link>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <button type="button" className="btn-outline" onClick={() => void loadPending()} disabled={loading}>
+                <RefreshCw size={14} /> Refresh
+              </button>
+              <Link href="/admin" className="btn-outline">Back to Admin Console</Link>
+            </div>
           </div>
 
           {feedback && (
-            <div style={{ padding: "11px 14px", borderRadius: "10px", background: "#f0fdf4", color: "#166534", fontSize: "0.86rem", fontWeight: 500 }}>
+            <div
+              style={{
+                padding: "11px 14px",
+                borderRadius: "10px",
+                background: feedbackKind === "success" ? "#f0fdf4" : "#fef2f2",
+                color: feedbackKind === "success" ? "#166534" : "#991b1b",
+                border: `1px solid ${feedbackKind === "success" ? "#bbf7d0" : "#fecaca"}`,
+                fontSize: "0.86rem",
+                fontWeight: 500,
+              }}
+            >
               {feedback}
             </div>
           )}
 
           <div style={{ display: "grid", gap: "14px" }}>
-            {dossiers.length === 0 ? (
+            {loading ? (
+              <div className="card" style={{ padding: "32px", textAlign: "center", color: "var(--muted)", fontSize: "0.9rem" }}>
+                Loading pending dossiers...
+              </div>
+            ) : dossiers.length === 0 ? (
               <div className="card" style={{ padding: "32px", textAlign: "center", color: "var(--muted)", fontSize: "0.9rem" }}>
                 No pending dossiers awaiting approval right now.
               </div>
             ) : (
               dossiers.map((d) => (
-              <div key={d.id} className="card" style={{ padding: "22px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
-                <div style={{ display: "grid", gap: "5px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                    <strong style={{ fontSize: "1rem" }}>{d.reference}</strong>
-                    <span className="preview-chip">Suggested Draft</span>
-                    <span className="badge">{d.status}</span>
+                <div key={d.incident_id} className="card" style={{ padding: "22px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
+                  <div style={{ display: "grid", gap: "5px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                      <Link href={`/incidents/${d.incident_id}`} style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a", textDecoration: "none" }}>
+                        {d.reference_code}
+                      </Link>
+                      <span className="preview-chip">Suggested Draft</span>
+                      <span className="badge">{d.status.replaceAll("_", " ")}</span>
+                    </div>
+                    <div style={{ fontSize: "0.92rem", fontWeight: 600 }}>{d.subject}</div>
+                    <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                      Proposed recipient: <strong>{d.recipient_authority}</strong> — Created {new Date(d.created_at).toLocaleString()}
+                    </div>
                   </div>
-                  <div style={{ fontSize: "0.92rem", fontWeight: 600 }}>{d.subject}</div>
-                  <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-                    Proposed recipient: <strong>{d.authority}</strong> — {d.evidenceCount} photos, {d.confirmations} community confirmations
-                  </div>
+                  {d.status === "DRAFT_PENDING_APPROVAL" && (
+                    <div style={{ display: "flex", gap: "10px" }}>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        disabled={actingId === d.incident_id}
+                        onClick={() => void decide(d.incident_id, "approve")}
+                      >
+                        <CheckCircle2 size={15} /> Approve
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-danger-outline"
+                        disabled={actingId === d.incident_id}
+                        style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+                        onClick={() => void decide(d.incident_id, "reject")}
+                      >
+                        <XCircle size={15} /> Reject
+                      </button>
+                    </div>
+                  )}
                 </div>
-                {d.status === "DRAFT_PENDING_APPROVAL" && (
-                  <div style={{ display: "flex", gap: "10px" }}>
-                    <button type="button" className="btn-primary" onClick={() => decide(d.id, "APPROVED_READY_TO_SEND")}>
-                      <CheckCircle2 size={15} /> Approve
-                    </button>
-                    <button type="button" className="btn-danger-outline" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }} onClick={() => decide(d.id, "REJECTED")}>
-                      <XCircle size={15} /> Reject
-                    </button>
-                  </div>
-                )}
-              </div>
               ))
             )}
           </div>

@@ -8,10 +8,14 @@ from app.core.audit import AuditService, InMemoryAuditStore
 from app.core.config import get_settings
 from app.core.rbac import Principal, RoleCode, require_roles
 from app.core.supabase_repo import (
+    check_repair_evidence_db,
+    find_nearby_open_incidents_db,
     get_incident_detail_db,
     list_public_incidents_db,
+    save_dossier_draft_on_incident_db,
     transition_incident_status_db,
 )
+from app.modules.admin.agents import get_agent_ops_service
 from app.modules.incidents.fsm import (
     IncidentStateMachine,
     IncidentStatus,
@@ -99,7 +103,41 @@ async def get_nearby_incidents(
     service: IncidentReadService = Depends(get_incident_read_service),  # noqa: B008
 ) -> list[NearbyIncidentItem]:
     """Return open incidents within radius_m for pre-submission duplicate check."""
+    if get_settings().environment != "test":
+        rows = await find_nearby_open_incidents_db(lat=lat, lng=lng, radius_m=radius_m)
+        return [NearbyIncidentItem.model_validate(row) for row in rows]
     return service.find_nearby(lat=lat, lng=lng, radius_m=radius_m)
+
+
+@router.get(
+    "/{incident_id}/repair-check",
+    summary="Check Repair Evidence Readiness (AG-006 Advisory)",
+)
+async def get_incident_repair_check(
+    incident_id: uuid.UUID,
+) -> dict[str, object]:
+    """Evaluate pre- and post-repair evidence as advisory only (never auto-closes)."""
+    if get_settings().environment != "test":
+        if not get_agent_ops_service().is_enabled("AG-006"):
+            return {
+                "recommendation": "AGENT_DISABLED",
+                "visual_repair_score": 0.0,
+                "community_resolved_confirmations": 0,
+                "community_disputed_count": 0,
+                "auto_closed": False,
+                "requires_moderator_decision": True,
+                "rationale": "Repair verification assistant is currently paused by admin.",
+            }
+        return await check_repair_evidence_db(incident_id=incident_id)
+    return {
+        "recommendation": "INSUFFICIENT_EVIDENCE",
+        "visual_repair_score": 0.0,
+        "community_resolved_confirmations": 0,
+        "community_disputed_count": 0,
+        "auto_closed": False,
+        "requires_moderator_decision": True,
+        "rationale": "Both pre-repair and post-repair photos are required for verification.",
+    }
 
 
 @router.get(
@@ -157,6 +195,10 @@ async def transition_incident_status(
                 incident_id=incident_id,
                 target_status=str(payload.target_status),
             )
+            if str(updated["status"]) == "VERIFIED" and get_agent_ops_service().is_enabled(
+                "AG-005"
+            ):
+                await save_dossier_draft_on_incident_db(incident_id=incident_id)
             return TransitionResult(
                 incident_id=incident_id,
                 from_status=IncidentStatus(str(updated["previous_status"])),

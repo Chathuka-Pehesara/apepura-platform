@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Building2,
   CheckCircle2,
+  FileCheck2,
   Layers,
   Lock,
   Power,
@@ -45,6 +46,7 @@ export default function AdminConsolePage() {
   const [incidents, setIncidents] = useState<PublicIncidentPin[]>([]);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [actionKind, setActionKind] = useState<"success" | "error">("success");
+  const [showHitlLink, setShowHitlLink] = useState(false);
 
   // AgentOps state
   const [agents, setAgents] = useState<AgentItem[]>([]);
@@ -91,6 +93,7 @@ export default function AdminConsolePage() {
 
   async function transitionStatus(incidentId: string, refCode: string, targetStatus: string) {
     setActionMsg(null);
+    setShowHitlLink(false);
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`;
@@ -108,9 +111,12 @@ export default function AdminConsolePage() {
           targetStatus === "TRIAGED"
             ? `Report ${refCode} has been marked as triaged.`
             : targetStatus === "VERIFIED"
-              ? `Report ${refCode} has been verified.`
+              ? `Report ${refCode} has been verified. A draft authority report has been prepared for human review.`
               : `Report ${refCode} has been resolved and closed.`;
         setActionMsg(label);
+        if (targetStatus === "VERIFIED") {
+          setShowHitlLink(true);
+        }
       } else if (res.status === 401) {
         saveSession(null);
         setActionKind("error");
@@ -193,7 +199,12 @@ export default function AdminConsolePage() {
                   </p>
                 </div>
               </div>
-              {user?.isPreview && <span className="preview-chip">UI Preview Mode</span>}
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                <Link href="/admin/hitl" className="btn-outline" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <FileCheck2 size={14} /> Pending Approvals
+                </Link>
+                {user?.isPreview && <span className="preview-chip">UI Preview Mode</span>}
+              </div>
             </div>
 
             <div className="tab-bar" style={{ marginTop: "18px" }}>
@@ -222,9 +233,27 @@ export default function AdminConsolePage() {
                   color: actionKind === "error" ? "#991b1b" : "#166534",
                   fontSize: "0.86rem",
                   fontWeight: 500,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: "10px",
                 }}
               >
-                {actionMsg}
+                <span>{actionMsg}</span>
+                {showHitlLink && (
+                  <Link
+                    href="/admin/hitl"
+                    style={{
+                      color: "#14532d",
+                      fontWeight: 700,
+                      textDecoration: "underline",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Open Approval Queue →
+                  </Link>
+                )}
               </div>
             )}
           </div>
@@ -252,7 +281,14 @@ export default function AdminConsolePage() {
                     const isLocked = st === "RESOLVED";
                     return (
                       <tr key={inc.id}>
-                        <td><strong>{inc.reference_code}</strong></td>
+                        <td>
+                          <Link
+                            href={`/incidents/${inc.id}`}
+                            style={{ color: "#0f172a", textDecoration: "none", fontWeight: 700 }}
+                          >
+                            {inc.reference_code}
+                          </Link>
+                        </td>
                         <td>{inc.road_name ?? "-"}</td>
                         <td><span className="badge">{inc.status}</span></td>
                         <td>{inc.severity}</td>

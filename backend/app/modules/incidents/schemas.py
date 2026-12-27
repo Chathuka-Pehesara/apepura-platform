@@ -47,6 +47,7 @@ class IncidentDetailResponse(PublicIncidentPin):
     description: str | None = None
     report_id: uuid.UUID | None = None
     evidence: list[EvidencePhotoItem] = []
+    agent_triage: dict[str, object] | None = None
 
 
 class IncidentTimelineEvent(BaseModel):

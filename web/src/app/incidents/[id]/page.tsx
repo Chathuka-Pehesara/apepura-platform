@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Camera, CheckCircle2, ImageIcon, MapPin, Upload } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, ClipboardCheck, ImageIcon, MapPin, ShieldAlert, Upload } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MapView } from "@/components/MapView";
 import { useLocale } from "@/i18n/LocaleProvider";
@@ -20,6 +20,47 @@ interface EvidencePhoto {
   created_at: string;
 }
 
+interface ProposedAuthority {
+  authority_name?: string;
+  authority_type?: string;
+  confidence?: number;
+  is_confirmed?: boolean;
+  rationale?: string;
+}
+
+interface SafetyAdvisory {
+  risk_level?: string;
+  warning?: string;
+  guidance?: string;
+  recommended_action?: string;
+}
+
+interface DuplicateCandidate {
+  id: string;
+  reference_code: string;
+  distance_m: number;
+}
+
+interface AgentTriage {
+  sub_category_code?: string | null;
+  severity?: string;
+  severity_score?: number;
+  reliability_score?: number;
+  proposed_authority?: ProposedAuthority | null;
+  safety_advisory?: SafetyAdvisory | null;
+  possible_duplicates?: DuplicateCandidate[] | null;
+}
+
+interface RepairCheckResult {
+  recommendation: string;
+  visual_repair_score: number;
+  community_resolved_confirmations: number;
+  community_disputed_count: number;
+  auto_closed: boolean;
+  requires_moderator_decision: boolean;
+  rationale: string;
+}
+
 interface IncidentDetail extends PublicIncidentPin {
   evidence_count: number;
   confirmation_count: number;
@@ -27,6 +68,7 @@ interface IncidentDetail extends PublicIncidentPin {
   description?: string | null;
   report_id?: string | null;
   evidence?: EvidencePhoto[];
+  agent_triage?: AgentTriage | null;
 }
 
 export default function IncidentDetailPage() {
@@ -34,6 +76,7 @@ export default function IncidentDetailPage() {
   const { user, isAuthenticated } = useAuthSession();
   const { t } = useLocale();
   const [detail, setDetail] = useState<IncidentDetail | null>(null);
+  const [repairCheck, setRepairCheck] = useState<RepairCheckResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -43,14 +86,23 @@ export default function IncidentDetailPage() {
     if (!params?.id) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/incidents/${params.id}`, { cache: "no-store" });
+      const [res, rcRes] = await Promise.all([
+        fetch(`${API_BASE}/incidents/${params.id}`, { cache: "no-store" }),
+        fetch(`${API_BASE}/incidents/${params.id}/repair-check`, { cache: "no-store" }),
+      ]);
       if (res.ok) {
         setDetail((await res.json()) as IncidentDetail);
       } else {
         setDetail(null);
       }
+      if (rcRes.ok) {
+        setRepairCheck((await rcRes.json()) as RepairCheckResult);
+      } else {
+        setRepairCheck(null);
+      }
     } catch {
       setDetail(null);
+      setRepairCheck(null);
     } finally {
       setLoading(false);
     }
@@ -148,6 +200,124 @@ export default function IncidentDetailPage() {
                   </span>
                 </div>
               </div>
+
+              {/* Assessment & Routing Summary */}
+              {detail.agent_triage && (
+                <div className="card" style={{ padding: "24px", display: "grid", gap: "14px" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                    <h2 style={{ margin: 0, fontSize: "1.08rem", display: "flex", alignItems: "center", gap: "8px" }}>
+                      <ClipboardCheck size={18} color="#14532d" /> Assessment &amp; Routing Summary
+                    </h2>
+                    <span className="preview-chip">Pending Human Review</span>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
+                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                      <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
+                        Sub-category
+                      </div>
+                      <div style={{ marginTop: "4px", fontSize: "0.92rem", fontWeight: 600, color: "#0f172a" }}>
+                        {detail.agent_triage.sub_category_code
+                          ? detail.agent_triage.sub_category_code.replaceAll("_", " ")
+                          : "Unclassified"}
+                      </div>
+                    </div>
+
+                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                      <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
+                        Severity Score
+                      </div>
+                      <div style={{ marginTop: "4px", fontSize: "0.92rem", fontWeight: 600, color: "#0f172a" }}>
+                        {typeof detail.agent_triage.severity_score === "number"
+                          ? `${detail.agent_triage.severity_score} / 100`
+                          : "Pending"}
+                      </div>
+                    </div>
+
+                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                      <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
+                        Proposed Authority
+                      </div>
+                      <div style={{ marginTop: "4px", fontSize: "0.92rem", fontWeight: 600, color: "#0f172a" }}>
+                        {detail.agent_triage.proposed_authority?.authority_name || "Pending assignment"}
+                      </div>
+                      <div style={{ marginTop: "2px", fontSize: "0.76rem", color: "#64748b" }}>
+                        Pending Human Review
+                      </div>
+                    </div>
+                  </div>
+
+                  {detail.agent_triage.safety_advisory &&
+                    (detail.agent_triage.safety_advisory.warning ||
+                      detail.agent_triage.safety_advisory.guidance ||
+                      detail.agent_triage.safety_advisory.recommended_action) && (
+                      <div
+                        style={{
+                          padding: "12px 14px",
+                          borderRadius: "10px",
+                          background: "#fffbeb",
+                          border: "1px solid #fde68a",
+                          display: "flex",
+                          alignItems: "flex-start",
+                          gap: "10px",
+                        }}
+                      >
+                        <ShieldAlert size={18} color="#92400e" style={{ flexShrink: 0, marginTop: "1px" }} />
+                        <div style={{ fontSize: "0.86rem", color: "#78350f", lineHeight: 1.5 }}>
+                          <strong>Safety Advisory:</strong>{" "}
+                          {detail.agent_triage.safety_advisory.warning ||
+                            detail.agent_triage.safety_advisory.guidance ||
+                            detail.agent_triage.safety_advisory.recommended_action}
+                        </div>
+                      </div>
+                    )}
+
+                  {Array.isArray(detail.agent_triage.possible_duplicates) &&
+                    detail.agent_triage.possible_duplicates.length > 0 && (
+                      <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0", display: "grid", gap: "8px" }}>
+                        <strong style={{ fontSize: "0.82rem", color: "#334155" }}>
+                          Possible Nearby Duplicates ({detail.agent_triage.possible_duplicates.length})
+                        </strong>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                          {detail.agent_triage.possible_duplicates.map((dup) => (
+                            <Link
+                              key={dup.id}
+                              href={`/incidents/${dup.id}`}
+                              style={{
+                                padding: "6px 10px",
+                                borderRadius: "8px",
+                                border: "1px solid #cbd5e1",
+                                background: "#ffffff",
+                                fontSize: "0.8rem",
+                                color: "#0f172a",
+                                textDecoration: "none",
+                                fontWeight: 600,
+                              }}
+                            >
+                              {dup.reference_code} ({Math.round(dup.distance_m)} m away)
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                </div>
+              )}
+
+              {/* Repair Verification Advisory */}
+              {repairCheck && (
+                <div className="card" style={{ padding: "20px 24px", display: "grid", gap: "8px" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                    <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Repair Verification Check</h2>
+                    <span className="badge">{repairCheck.recommendation.replaceAll("_", " ")}</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: "0.87rem", color: "#475569", lineHeight: 1.5 }}>
+                    {repairCheck.rationale}
+                  </p>
+                  <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                    Advisory only — a moderator must confirm before marking an issue resolved.
+                  </div>
+                </div>
+              )}
 
               {/* Photo Gallery & Upload */}
               <div className="card" style={{ padding: "24px", display: "grid", gap: "14px" }}>

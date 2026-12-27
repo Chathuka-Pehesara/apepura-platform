@@ -10,7 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.core.audit import ActorType, AuditService, InMemoryAuditStore
+from app.core.config import get_settings
 from app.core.rbac import Principal, RoleCode, require_roles
+from app.core.supabase_repo import decide_dossier_db, list_pending_dossiers_db
 
 
 class DossierDraft(BaseModel):
@@ -128,6 +130,28 @@ def get_hitl_service() -> HitlDossierService:
     return _default_service
 
 
+def _dossier_dict_to_model(raw: dict[str, object]) -> DossierDraft:
+    inc_id = uuid.UUID(str(raw["incident_id"]))
+    generated_raw = raw.get("generated_at")
+    created_at = (
+        datetime.fromisoformat(str(generated_raw))
+        if generated_raw
+        else datetime.now(UTC)
+    )
+    return DossierDraft(
+        id=inc_id,
+        incident_id=inc_id,
+        reference_code=str(raw.get("reference_code", "")),
+        recipient_authority=str(raw.get("recipient_authority", "Pending Authority")),
+        subject=str(raw.get("subject", "Incident Dossier")),
+        body_markdown=str(raw.get("body_markdown", "")),
+        status=str(raw.get("status", "DRAFT_PENDING_APPROVAL")),
+        is_ai_generated=True,
+        approved_by=str(raw["decided_by"]) if raw.get("decided_by") else None,
+        created_at=created_at,
+    )
+
+
 @router.get(
     "/pending", response_model=list[DossierDraft], summary="List Pending Dossiers (API-030)"
 )
@@ -136,6 +160,9 @@ async def list_pending_dossiers(
     service: HitlDossierService = Depends(get_hitl_service),  # noqa: B008
 ) -> list[DossierDraft]:
     _ = principal
+    if get_settings().environment != "test":
+        rows = await list_pending_dossiers_db()
+        return [_dossier_dict_to_model(r) for r in rows]
     return service.list_pending()
 
 
@@ -149,6 +176,16 @@ async def approve_dossier(
     principal: Principal = Depends(_APPROVER_GUARD),  # noqa: B008
     service: HitlDossierService = Depends(get_hitl_service),  # noqa: B008
 ) -> DossierDraft:
+    if get_settings().environment != "test":
+        try:
+            updated = await decide_dossier_db(
+                incident_id=dossier_id,
+                decision="APPROVED_READY_TO_SEND",
+                actor_id=str(principal.user_id),
+            )
+            return _dossier_dict_to_model(updated)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     try:
         return service.approve(dossier_id, actor_id=str(principal.user_id))
     except LookupError as exc:
@@ -168,6 +205,16 @@ async def reject_dossier(
     principal: Principal = Depends(_APPROVER_GUARD),  # noqa: B008
     service: HitlDossierService = Depends(get_hitl_service),  # noqa: B008
 ) -> DossierDraft:
+    if get_settings().environment != "test":
+        try:
+            updated = await decide_dossier_db(
+                incident_id=dossier_id,
+                decision="REJECTED",
+                actor_id=str(principal.user_id),
+            )
+            return _dossier_dict_to_model(updated)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     try:
         return service.reject(dossier_id, actor_id=str(principal.user_id), reason=payload.reason)
     except LookupError as exc:

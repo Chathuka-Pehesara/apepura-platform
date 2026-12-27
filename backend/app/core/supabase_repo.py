@@ -339,6 +339,7 @@ async def get_incident_detail_db(incident_id: uuid.UUID) -> object | None:
                 Incident.adm3_pcode,
                 Incident.reliability_score,
                 Incident.is_ai_triaged,
+                Incident.category_attributes,
                 Incident.created_at,
             )
             .join(IncidentCategory, Incident.category_id == IncidentCategory.id)
@@ -391,6 +392,11 @@ async def get_incident_detail_db(incident_id: uuid.UUID) -> object | None:
             description=first_report.raw_text if first_report else None,
             report_id=first_report.id if first_report else None,
             evidence=photos,
+            agent_triage=(
+                row.category_attributes.get("agent_triage")
+                if isinstance(row.category_attributes, dict)
+                else None
+            ),
         )
 
 
@@ -536,3 +542,186 @@ async def transition_incident_status_db(
             "previous_status": current,
             "status": target,
         }
+
+
+async def find_nearby_open_incidents_db(
+    *,
+    lat: float,
+    lng: float,
+    radius_m: int = 100,
+    limit: int = 10,
+) -> list[dict[str, object]]:
+    """AG-003: Query open incidents within radius_m using PostGIS ST_DWithin."""
+    point = WKTElement(f"POINT({lng} {lat})", srid=4326)
+    lat_expr = func.ST_Y(cast(Incident.public_geom, Geometry))
+    lng_expr = func.ST_X(cast(Incident.public_geom, Geometry))
+    dist_expr = func.ST_Distance(Incident.public_geom, point)
+    factory = get_session_factory()
+    async with factory() as session:
+        stmt = (
+            select(
+                Incident.id,
+                Incident.reference_code,
+                IncidentCategory.code,
+                Incident.sub_category_code,
+                Incident.status,
+                Incident.severity,
+                lat_expr.label("lat"),
+                lng_expr.label("lng"),
+                Incident.adm3_pcode,
+                Incident.reliability_score,
+                Incident.created_at,
+                dist_expr.label("distance_m"),
+            )
+            .join(IncidentCategory, Incident.category_id == IncidentCategory.id)
+            .where(Incident.status != "RESOLVED")
+            .where(func.ST_DWithin(Incident.public_geom, point, radius_m))
+            .order_by(dist_expr.asc())
+            .limit(limit)
+        )
+        rows = (await session.execute(stmt)).all()
+        return [
+            {
+                "id": row.id,
+                "reference_code": row.reference_code,
+                "category_code": row.code,
+                "sub_category_code": row.sub_category_code,
+                "status": row.status,
+                "severity": row.severity,
+                "lat": float(row.lat),
+                "lng": float(row.lng),
+                "adm3_pcode": row.adm3_pcode,
+                "road_name": f"{float(row.lat):.4f}, {float(row.lng):.4f}",
+                "reliability_score": int(row.reliability_score),
+                "created_at": row.created_at,
+                "distance_m": round(float(row.distance_m), 1),
+            }
+            for row in rows
+        ]
+
+
+async def save_dossier_draft_on_incident_db(
+    *,
+    incident_id: uuid.UUID,
+) -> dict[str, object] | None:
+    """AG-005: Build & save a DRAFT_PENDING_APPROVAL dossier in Supabase when verified."""
+    from agents.nodes.ag005_dossier import generate_dossier_payload
+
+    from app.modules.incidents.models import Evidence
+
+    factory = get_session_factory()
+    async with factory() as session:
+        res = await session.execute(select(Incident).where(Incident.id == incident_id))
+        inc = res.scalar_one_or_none()
+        if inc is None:
+            return None
+
+        rep_res = await session.execute(
+            select(CitizenReport)
+            .where(CitizenReport.incident_id == incident_id)
+            .order_by(CitizenReport.created_at.asc())
+            .limit(1)
+        )
+        first_report = rep_res.scalar_one_or_none()
+        ev_count = (
+            await session.execute(
+                select(func.count(Evidence.id)).where(Evidence.incident_id == incident_id)
+            )
+        ).scalar() or 0
+
+        attrs = dict(inc.category_attributes or {})
+        raw_triage = attrs.get("agent_triage")
+        triage: dict[str, object] = raw_triage if isinstance(raw_triage, dict) else {}
+        raw_proposed = triage.get("proposed_authority")
+        proposed: dict[str, object] = (
+            raw_proposed
+            if isinstance(raw_proposed, dict)
+            else {"authority_name": "Pending Authority Assignment", "authority_type": "LOCAL"}
+        )
+
+        dossier = generate_dossier_payload(
+            incident_id=str(inc.id),
+            reference_code=inc.reference_code,
+            proposed_authority=proposed,
+            summary_text=first_report.raw_text if first_report else "Verified road hazard.",
+            severity=inc.severity,
+            evidence_count=int(ev_count),
+            confirmation_count=0,
+        )
+        attrs["dossier_draft"] = dossier
+        inc.category_attributes = attrs
+        await session.commit()
+        return dossier
+
+
+async def list_pending_dossiers_db() -> list[dict[str, object]]:
+    """Return all incidents whose dossier_draft status is DRAFT_PENDING_APPROVAL."""
+    factory = get_session_factory()
+    async with factory() as session:
+        rows = (
+            (await session.execute(select(Incident).order_by(Incident.created_at.desc())))
+            .scalars()
+            .all()
+        )
+        pending: list[dict[str, object]] = []
+        for inc in rows:
+            attrs = inc.category_attributes or {}
+            dossier = attrs.get("dossier_draft")
+            if isinstance(dossier, dict) and dossier.get("status") == "DRAFT_PENDING_APPROVAL":
+                pending.append(dossier)
+        return pending
+
+
+async def decide_dossier_db(
+    *,
+    incident_id: uuid.UUID,
+    decision: str,
+    actor_id: str,
+) -> dict[str, object]:
+    """Approve or reject a pending AG-005 dossier draft in Supabase."""
+    factory = get_session_factory()
+    async with factory() as session:
+        res = await session.execute(select(Incident).where(Incident.id == incident_id))
+        inc = res.scalar_one_or_none()
+        if inc is None:
+            raise LookupError("Incident not found.")
+        attrs = dict(inc.category_attributes or {})
+        dossier = attrs.get("dossier_draft")
+        if not isinstance(dossier, dict):
+            raise LookupError("No dossier draft found for this incident.")
+        dossier = dict(dossier)
+        dossier["status"] = decision
+        dossier["decided_by"] = actor_id
+        dossier["decided_at"] = datetime.now(UTC).isoformat()
+        attrs["dossier_draft"] = dossier
+        inc.category_attributes = attrs
+        await session.commit()
+        return dossier
+
+
+async def check_repair_evidence_db(*, incident_id: uuid.UUID) -> dict[str, object]:
+    """AG-006: Evaluate repair evidence readiness from Supabase evidence rows."""
+    from agents.nodes.ag006_verify import evaluate_repair_evidence
+
+    from app.modules.incidents.models import Evidence
+
+    factory = get_session_factory()
+    async with factory() as session:
+        ev_rows = (
+            (
+                await session.execute(
+                    select(Evidence).where(Evidence.incident_id == incident_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        has_before = any(not ev.is_post_repair for ev in ev_rows)
+        has_after = any(ev.is_post_repair for ev in ev_rows)
+        return evaluate_repair_evidence(
+            has_before_photo=has_before,
+            has_after_photo=has_after,
+            visual_repair_score=0.0,
+            community_resolved_confirmations=0,
+            community_disputed_count=0,
+        )
