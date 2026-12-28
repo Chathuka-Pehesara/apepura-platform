@@ -1,0 +1,124 @@
+"""Unit tests for unified LLM client adapter (Ollama, Gemini, Groq, OpenRouter)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+
+_REPO_ROOT = str(Path(__file__).resolve().parents[2])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from agents.llm_client import classify_with_llm, resolve_llm_config  # noqa: E402
+
+
+def test_resolve_llm_config_disabled_returns_none() -> None:
+    cfg = SimpleNamespace(ai_enabled=False, llm_provider="ollama")
+    assert resolve_llm_config(cfg) is None
+
+
+def test_resolve_llm_config_supports_ollama_and_gemini() -> None:
+    ollama_cfg = resolve_llm_config(
+        SimpleNamespace(
+            ai_enabled=True,
+            llm_provider="ollama",
+            ollama_base_url="http://localhost:11434/v1/",
+            ollama_model="qwen2.5:7b",
+        )
+    )
+    assert ollama_cfg is not None
+    assert ollama_cfg.provider == "ollama"
+    assert ollama_cfg.base_url == "http://localhost:11434/v1"
+
+    gemini_missing_key = resolve_llm_config(
+        SimpleNamespace(
+            ai_enabled=True,
+            llm_provider="gemini",
+            gemini_api_key="",
+            gemini_model="gemini-2.0-flash",
+        )
+    )
+    assert gemini_missing_key is None
+
+    gemini_cfg = resolve_llm_config(
+        SimpleNamespace(
+            ai_enabled=True,
+            llm_provider="gemini",
+            gemini_api_key="test-key",
+            gemini_model="gemini-2.0-flash",
+        )
+    )
+    assert gemini_cfg is not None
+    assert gemini_cfg.provider == "gemini"
+    assert gemini_cfg.api_key == "test-key"
+
+
+def test_classify_with_llm_parses_fenced_json_and_validates_category() -> None:
+    cfg = resolve_llm_config(
+        SimpleNamespace(
+            ai_enabled=True,
+            llm_provider="ollama",
+            ollama_base_url="http://localhost:11434/v1",
+            ollama_model="qwen2.5:7b",
+        )
+    )
+    assert cfg is not None
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/chat/completions")
+        body = {
+            "choices": [
+                {
+                    "message": {
+                        "content": (
+                            '```json\n{"sub_category_code": "ROAD_POTHOLE", '
+                            '"confidence": 0.94, "lane_blocked": true}\n```'
+                        )
+                    }
+                }
+            ]
+        }
+        return httpx.Response(200, text=json.dumps(body))
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        result = classify_with_llm(
+            config=cfg,
+            scrubbed_text="Big pothole blocking left lane near school",
+            http_client=client,
+        )
+    assert result is not None
+    assert result["sub_category_code"] == "ROAD_POTHOLE"
+    assert result["confidence"] == 0.94
+    assert result["lane_blocked"] is True
+    assert result["provider"] == "ollama"
+
+
+def test_classify_with_llm_returns_none_on_invalid_category_or_http_error() -> None:
+    cfg = resolve_llm_config(
+        SimpleNamespace(
+            ai_enabled=True,
+            llm_provider="groq",
+            groq_api_key="g-key",
+            groq_model="llama-3.1-8b-instant",
+        )
+    )
+    assert cfg is not None
+
+    def bad_cat(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": '{"sub_category_code": "UNKNOWN_CAT"}'}}]},
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(bad_cat)) as client:
+        assert classify_with_llm(config=cfg, scrubbed_text="test", http_client=client) is None
+
+    def server_err(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, text="boom")
+
+    with httpx.Client(transport=httpx.MockTransport(server_err)) as client:
+        assert classify_with_llm(config=cfg, scrubbed_text="test", http_client=client) is None
