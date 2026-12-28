@@ -24,6 +24,20 @@ class Settings(BaseSettings):
     supported_languages: str = "si,ta,en"
     ai_enabled: bool = False
 
+    # LLM Provider switch: "gemini" | "ollama" | "groq" | "openrouter" | "openai_compatible"
+    llm_provider: str = "ollama"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.0-flash"
+    ollama_base_url: str = "http://localhost:11434/v1"
+    ollama_model: str = "qwen2.5:7b"
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.1-8b-instant"
+    openrouter_api_key: str = ""
+    openrouter_model: str = "meta-llama/llama-3.2-3b-instruct:free"
+    openai_compat_base_url: str = ""
+    openai_compat_api_key: str = ""
+    openai_compat_model: str = ""
+
     api_v1_prefix: str = "/api/v1"
     cors_allowed_origins: str = "http://localhost:3000"
 
