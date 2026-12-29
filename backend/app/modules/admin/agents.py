@@ -10,7 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.core.audit import ActorType, AuditService, InMemoryAuditStore
+from app.core.config import get_settings
 from app.core.rbac import Principal, RoleCode, require_roles
+from app.core.supabase_repo import load_agent_states_db, save_agent_toggle_db
 
 
 class AgentExecutionSummary(BaseModel):
@@ -134,6 +136,11 @@ async def list_agents(
     service: AgentOpsService = Depends(get_agent_ops_service),  # noqa: B008
 ) -> list[AgentSummary]:
     _ = principal
+    if get_settings().environment != "test":
+        persisted = await load_agent_states_db()
+        for agent_id, enabled in persisted.items():
+            if agent_id in service._enabled_map:
+                service._enabled_map[agent_id] = enabled
     return service.list_agents()
 
 
@@ -174,10 +181,17 @@ async def toggle_agent(
     service: AgentOpsService = Depends(get_agent_ops_service),  # noqa: B008
 ) -> AgentToggleResponse:
     try:
-        return service.toggle_agent(
+        res = service.toggle_agent(
             agent_id=agent_id,
             enabled=payload.enabled,
             actor_id=str(principal.user_id),
         )
+        if get_settings().environment != "test":
+            await save_agent_toggle_db(
+                agent_id=agent_id,
+                enabled=payload.enabled,
+                actor_id=str(principal.user_id),
+            )
+        return res
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

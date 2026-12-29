@@ -6,6 +6,7 @@ when `ai_enabled=False`, credentials are missing, or a remote call fails.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 from dataclasses import dataclass
@@ -221,3 +222,87 @@ def classify_with_llm(
         "provider": config.provider,
         "model": config.model,
     }
+
+
+def analyze_image_with_llm(
+    *,
+    config: LlmConfig,
+    image_bytes: bytes,
+    content_type: str = "image/jpeg",
+    http_client: httpx.Client | None = None,
+) -> dict[str, Any] | None:
+    """Analyze a road hazard photo using an OpenAI-compatible vision chat endpoint."""
+    if not image_bytes:
+        return None
+    b64 = base64.b64encode(image_bytes).decode("ascii")
+    data_url = f"data:{content_type};base64,{b64}"
+    url = f"{config.base_url.rstrip('/')}/chat/completions"
+    headers: dict[str, str] = {"Content-Type": "application/json"}
+    if config.api_key:
+        headers["Authorization"] = f"Bearer {config.api_key}"
+
+    system_prompt = (
+        "You inspect road hazard photos in Sri Lanka. "
+        "Respond ONLY with valid JSON containing keys: "
+        '"sub_category_code" (one of: '
+        + ", ".join(sorted(_ALLOWED_SUBCATEGORIES))
+        + '), "confidence" (float 0.0 to 1.0), '
+        '"severity_hint" ("LOW", "MEDIUM", "HIGH", or "CRITICAL"), '
+        'and "summary" (one short plain sentence describing visible damage).'
+    )
+    payload: dict[str, Any] = {
+        "model": config.model,
+        "temperature": 0.1,
+        "max_tokens": 300,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Inspect this road hazard photo and classify it."},
+                    {"type": "image_url", "image_url": {"url": data_url}},
+                ],
+            },
+        ],
+    }
+
+    try:
+        if http_client is not None:
+            resp = http_client.post(
+                url, headers=headers, json=payload, timeout=config.timeout_seconds
+            )
+        else:
+            with httpx.Client(timeout=config.timeout_seconds) as client:
+                resp = client.post(url, headers=headers, json=payload)
+        if resp.status_code != 200:
+            return None
+        data = resp.json()
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices:
+            return None
+        content = choices[0].get("message", {}).get("content", "")
+        if not isinstance(content, str):
+            return None
+        parsed = _extract_json_object(content)
+        if parsed is None:
+            return None
+        sub_cat = str(parsed.get("sub_category_code", "")).strip().upper()
+        if sub_cat not in _ALLOWED_SUBCATEGORIES:
+            return None
+        try:
+            conf = max(0.0, min(1.0, float(parsed.get("confidence", 0.7))))
+        except (TypeError, ValueError):
+            conf = 0.7
+        sev_hint = str(parsed.get("severity_hint", "MEDIUM")).strip().upper()
+        if sev_hint not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
+            sev_hint = "MEDIUM"
+        return {
+            "sub_category_code": sub_cat,
+            "confidence": conf,
+            "severity_hint": sev_hint,
+            "summary": str(parsed.get("summary", ""))[:240],
+            "provider": config.provider,
+            "model": config.model,
+        }
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return None

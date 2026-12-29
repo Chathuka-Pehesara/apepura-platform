@@ -70,3 +70,22 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return cached application settings instance."""
     return Settings()
+
+
+def validate_production_settings(cfg: Settings | None = None) -> list[str]:
+    """Return configuration warnings/errors when running in production mode."""
+    settings = cfg or get_settings()
+    if settings.environment.lower() != "production":
+        return []
+    issues: list[str] = []
+    weak_secrets = {
+        "dev-only-insecure-secret-change-in-prod",
+        "local-dev-change-me-use-at-least-32-random-bytes-here",
+    }
+    if settings.jwt_secret_key in weak_secrets or len(settings.jwt_secret_key) < 32:
+        issues.append("JWT_SECRET_KEY must be a strong random value (32+ chars) in production.")
+    if "*" in settings.cors_allowed_origins:
+        issues.append("CORS_ALLOWED_ORIGINS must not use wildcard '*' in production.")
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        issues.append("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for photo uploads.")
+    return issues

@@ -122,3 +122,59 @@ def test_classify_with_llm_returns_none_on_invalid_category_or_http_error() -> N
 
     with httpx.Client(transport=httpx.MockTransport(server_err)) as client:
         assert classify_with_llm(config=cfg, scrubbed_text="test", http_client=client) is None
+
+
+def test_analyze_image_with_llm_and_prod_settings_guard() -> None:
+    from agents.llm_client import analyze_image_with_llm
+
+    from app.core.config import Settings, validate_production_settings
+
+    cfg = resolve_llm_config(
+        SimpleNamespace(
+            ai_enabled=True,
+            llm_provider="gemini",
+            gemini_api_key="test-key",
+            gemini_model="gemini-2.0-flash",
+        )
+    )
+    assert cfg is not None
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        user_parts = body["messages"][1]["content"]
+        assert any(part["type"] == "image_url" for part in user_parts)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                '{"sub_category_code": "ROAD_FLOODING", '
+                                '"confidence": 0.91, "severity_hint": "HIGH", '
+                                '"summary": "Deep standing water covering the road."}'
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        res = analyze_image_with_llm(
+            config=cfg, image_bytes=b"\xff\xd8\xff", content_type="image/jpeg", http_client=client
+        )
+    assert res is not None
+    assert res["sub_category_code"] == "ROAD_FLOODING"
+    assert res["severity_hint"] == "HIGH"
+
+    issues = validate_production_settings(
+        Settings(
+            environment="production",
+            jwt_secret_key="short",
+            cors_allowed_origins="*",
+            supabase_url="",
+            supabase_service_role_key="",
+        )
+    )
+    assert len(issues) == 3

@@ -187,13 +187,25 @@ async def upload_report_photo(
     if not data or len(data) > _MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Image must be between 1 byte and 5 MB.")
     try:
-        return await upload_report_photo_db(
+        uploaded = await upload_report_photo_db(
             report_id=report_id,
             owner_id=principal.user_id,
             file_bytes=data,
             content_type=content_type,
             filename=file.filename or "photo.jpg",
         )
+        cfg = get_settings()
+        if cfg.ai_enabled and get_agent_ops_service().is_enabled("AG-002"):
+            from agents.llm_client import analyze_image_with_llm, resolve_llm_config
+
+            llm_cfg = resolve_llm_config(cfg)
+            if llm_cfg is not None:
+                vision = analyze_image_with_llm(
+                    config=llm_cfg, image_bytes=data, content_type=content_type
+                )
+                if vision is not None:
+                    uploaded["vision_analysis"] = vision
+        return uploaded
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except PermissionError as exc:

@@ -10,6 +10,12 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[4])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from agents.graphs.intake_graph import (  # noqa: E402
+    IncidentGraphState,
+    InMemoryCheckpointSaver,
+    IntakeOrchestrator,
+    build_initial_state,
+)
 from agents.llm_client import classify_with_llm, resolve_llm_config  # noqa: E402
 from agents.nodes.ag002_multimodal import classify_road_incident, scrub_pii  # noqa: E402
 from agents.nodes.ag004_authority import identify_authority  # noqa: E402
@@ -44,7 +50,11 @@ def run_live_triage(
 
     llm_meta: dict[str, str] | None = None
 
-    if ops.is_enabled("AG-002"):
+    def _ag002(state: IncidentGraphState) -> IncidentGraphState:
+        nonlocal sub_category, severity, severity_score, reliability_score
+        nonlocal safety_advisory, is_triaged, llm_meta, lane_blocked
+        if not ops.is_enabled("AG-002"):
+            return state
         llm_cfg = resolve_llm_config(get_settings())
         llm_result = (
             classify_with_llm(config=llm_cfg, scrubbed_text=cleaned_text)
@@ -77,10 +87,32 @@ def run_live_triage(
             lane_blocked=lane_blocked,
         )
         is_triaged = True
+        state["severity_assessment"] = sev
+        return state
 
-    if ops.is_enabled("AG-004"):
-        authority_proposal = identify_authority(road_class=road_class)
-        is_triaged = True
+    def _ag003(state: IncidentGraphState) -> IncidentGraphState:
+        # Live PostGIS ST_DWithin duplicate check runs async in reports/router.py
+        state["duplicate_decision"] = "NEW"
+        return state
+
+    def _ag004(state: IncidentGraphState) -> IncidentGraphState:
+        nonlocal authority_proposal, is_triaged
+        if ops.is_enabled("AG-004"):
+            authority_proposal = identify_authority(road_class=road_class)
+            is_triaged = True
+            state["proposed_authority"] = authority_proposal
+        return state
+
+    checkpointer = InMemoryCheckpointSaver()
+    orchestrator = IntakeOrchestrator(
+        ag002_node=_ag002,
+        ag003_node=_ag003,
+        ag004_node=_ag004,
+        checkpointer=checkpointer,
+    )
+    final_state = orchestrator.run(build_initial_state(report_id="live-submission"))
+    exec_id = final_state["execution_id"]
+    checkpoints = [cp["node"] for cp in checkpointer.checkpoints.get(exec_id, [])]
 
     return {
         "sub_category_code": sub_category,
@@ -91,4 +123,9 @@ def run_live_triage(
         "safety_advisory": safety_advisory,
         "proposed_authority": authority_proposal,
         "llm_meta": llm_meta,
+        "orchestrator": {
+            "execution_id": exec_id,
+            "status": final_state["status"],
+            "checkpoints": checkpoints,
+        },
     }

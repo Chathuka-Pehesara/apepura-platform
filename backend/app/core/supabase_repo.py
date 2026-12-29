@@ -725,3 +725,50 @@ async def check_repair_evidence_db(*, incident_id: uuid.UUID) -> dict[str, objec
             community_resolved_confirmations=0,
             community_disputed_count=0,
         )
+
+
+async def load_agent_states_db() -> dict[str, bool]:
+    """Load persisted agent kill-switch states from immutable audit_logs (DB-025)."""
+    from app.core.models import AuditLog
+
+    defaults: dict[str, bool] = {f"AG-00{i}": True for i in range(1, 8)}
+    factory = get_session_factory()
+    async with factory() as session:
+        rows = (
+            (
+                await session.execute(
+                    select(AuditLog)
+                    .where(AuditLog.action == "AGENT_TOGGLED")
+                    .order_by(AuditLog.created_at.asc())
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for row in rows:
+            diff = row.diff_json or {}
+            agent_id = str(diff.get("agent_id", ""))
+            if agent_id in defaults and "enabled" in diff:
+                defaults[agent_id] = bool(diff["enabled"])
+        return defaults
+
+
+async def save_agent_toggle_db(*, agent_id: str, enabled: bool, actor_id: str) -> None:
+    """Persist an agent kill-switch toggle to immutable audit_logs in Supabase."""
+    from app.core.models import AuditLog
+
+    factory = get_session_factory()
+    async with factory() as session:
+        entry = AuditLog(
+            id=generate_uuid7(),
+            correlation_id=generate_uuid7(),
+            actor_id=actor_id,
+            actor_type="HUMAN",
+            action="AGENT_TOGGLED",
+            entity_type="agents",
+            entity_id=uuid.uuid5(uuid.NAMESPACE_DNS, agent_id),
+            diff_json={"agent_id": agent_id, "enabled": enabled},
+            created_at=datetime.now(UTC),
+        )
+        session.add(entry)
+        await session.commit()
