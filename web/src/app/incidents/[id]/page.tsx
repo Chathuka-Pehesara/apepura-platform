@@ -49,6 +49,7 @@ interface AgentTriage {
   proposed_authority?: ProposedAuthority | null;
   safety_advisory?: SafetyAdvisory | null;
   possible_duplicates?: DuplicateCandidate[] | null;
+  llm_meta?: { provider?: string; model?: string } | null;
 }
 
 interface RepairCheckResult {
@@ -127,8 +128,15 @@ export default function IncidentDetailPage() {
         body: form,
       });
       if (res.ok) {
+        const uploaded = (await res.json().catch(() => ({}))) as {
+          vision_analysis?: { sub_category_code?: string; summary?: string };
+        };
         setMsgKind("success");
-        setMsg("Photo uploaded and saved to this report.");
+        setMsg(
+          uploaded.vision_analysis?.summary
+            ? `Photo uploaded. Analysis: ${uploaded.vision_analysis.summary}`
+            : "Photo uploaded and saved to this report."
+        );
         await loadDetail();
       } else {
         const err = (await res.json().catch(() => ({}))) as { detail?: string };
@@ -201,6 +209,71 @@ export default function IncidentDetailPage() {
                 </div>
               </div>
 
+              {/* Photo Gallery & Upload */}
+              <div className="card" style={{ padding: "24px", display: "grid", gap: "14px" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
+                  <h2 style={{ margin: 0, fontSize: "1.08rem", display: "flex", alignItems: "center", gap: "8px" }}>
+                    <ImageIcon size={18} color="#14532d" /> {t.detail.attachedPhotos} ({detail.evidence?.length ?? 0})
+                  </h2>
+                  {isAuthenticated && user?.accessToken && detail.report_id && (
+                    <label className="btn-primary" style={{ cursor: uploading ? "wait" : "pointer", padding: "8px 16px", fontSize: "0.84rem" }}>
+                      {uploading ? <Upload size={14} /> : <Camera size={14} />}
+                      {uploading ? t.detail.uploading : t.detail.attachPhoto}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handleAttachPhoto}
+                        disabled={uploading}
+                        style={{ display: "none" }}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                {msg && (
+                  <div
+                    style={{
+                      padding: "10px 13px",
+                      borderRadius: "10px",
+                      background: msgKind === "success" ? "#f0fdf4" : "#fef2f2",
+                      color: msgKind === "success" ? "#166534" : "#991b1b",
+                      border: `1px solid ${msgKind === "success" ? "#bbf7d0" : "#fecaca"}`,
+                      fontSize: "0.85rem",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                    }}
+                  >
+                    {msgKind === "success" && <CheckCircle2 size={15} />}
+                    <span>{msg}</span>
+                  </div>
+                )}
+
+                {!detail.evidence || detail.evidence.length === 0 ? (
+                  <div style={{ padding: "24px", borderRadius: "12px", background: "#f8fafc", border: "1px dashed #cbd5e1", textAlign: "center", color: "var(--muted)", fontSize: "0.88rem" }}>
+                    {t.detail.noPhotos}
+                  </div>
+                ) : (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: "12px" }}>
+                    {detail.evidence.map((photo) => (
+                      <a
+                        key={photo.id}
+                        href={photo.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ borderRadius: "12px", overflow: "hidden", border: "1px solid #e2e8f0", display: "block" }}
+                      >
+                        <img
+                          src={photo.url}
+                          alt="Report evidence"
+                          style={{ width: "100%", height: "150px", objectFit: "cover", display: "block" }}
+                        />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Assessment & Routing Summary */}
               {detail.agent_triage && (
                 <div className="card" style={{ padding: "24px", display: "grid", gap: "14px" }}>
@@ -208,7 +281,14 @@ export default function IncidentDetailPage() {
                     <h2 style={{ margin: 0, fontSize: "1.08rem", display: "flex", alignItems: "center", gap: "8px" }}>
                       <ClipboardCheck size={18} color="#14532d" /> Assessment &amp; Routing Summary
                     </h2>
-                    <span className="preview-chip">Pending Human Review</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                      {detail.agent_triage.llm_meta?.provider && (
+                        <span className="badge">
+                          {detail.agent_triage.llm_meta.provider} / {detail.agent_triage.llm_meta.model}
+                        </span>
+                      )}
+                      <span className="preview-chip">Pending Human Review</span>
+                    </div>
                   </div>
 
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
@@ -318,71 +398,6 @@ export default function IncidentDetailPage() {
                   </div>
                 </div>
               )}
-
-              {/* Photo Gallery & Upload */}
-              <div className="card" style={{ padding: "24px", display: "grid", gap: "14px" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
-                  <h2 style={{ margin: 0, fontSize: "1.08rem", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <ImageIcon size={18} color="#14532d" /> {t.detail.attachedPhotos} ({detail.evidence?.length ?? 0})
-                  </h2>
-                  {isAuthenticated && user?.accessToken && detail.report_id && (
-                    <label className="btn-primary" style={{ cursor: uploading ? "wait" : "pointer", padding: "8px 16px", fontSize: "0.84rem" }}>
-                      {uploading ? <Upload size={14} /> : <Camera size={14} />}
-                      {uploading ? t.detail.uploading : t.detail.attachPhoto}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={handleAttachPhoto}
-                        disabled={uploading}
-                        style={{ display: "none" }}
-                      />
-                    </label>
-                  )}
-                </div>
-
-                {msg && (
-                  <div
-                    style={{
-                      padding: "10px 13px",
-                      borderRadius: "10px",
-                      background: msgKind === "success" ? "#f0fdf4" : "#fef2f2",
-                      color: msgKind === "success" ? "#166534" : "#991b1b",
-                      border: `1px solid ${msgKind === "success" ? "#bbf7d0" : "#fecaca"}`,
-                      fontSize: "0.85rem",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                    }}
-                  >
-                    {msgKind === "success" && <CheckCircle2 size={15} />}
-                    <span>{msg}</span>
-                  </div>
-                )}
-
-                {!detail.evidence || detail.evidence.length === 0 ? (
-                  <div style={{ padding: "24px", borderRadius: "12px", background: "#f8fafc", border: "1px dashed #cbd5e1", textAlign: "center", color: "var(--muted)", fontSize: "0.88rem" }}>
-                    {t.detail.noPhotos}
-                  </div>
-                ) : (
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: "12px" }}>
-                    {detail.evidence.map((photo) => (
-                      <a
-                        key={photo.id}
-                        href={photo.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ borderRadius: "12px", overflow: "hidden", border: "1px solid #e2e8f0", display: "block" }}
-                      >
-                        <img
-                          src={photo.url}
-                          alt="Report evidence"
-                          style={{ width: "100%", height: "150px", objectFit: "cover", display: "block" }}
-                        />
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
 
             {/* Right Column: Exact Location Map */}
