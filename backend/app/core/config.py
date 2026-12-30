@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434/v1"
     ollama_model: str = "qwen2.5:7b"
     groq_api_key: str = ""
-    groq_model: str = "llama-3.1-8b-instant"
+    groq_model: str = "qwen/qwen3.8-27b"
     openrouter_api_key: str = ""
     openrouter_model: str = "meta-llama/llama-3.2-3b-instruct:free"
     openai_compat_base_url: str = ""

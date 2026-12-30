@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import re
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
+
+logger = logging.getLogger(__name__)
 
 _JSON_BLOCK_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
 
@@ -58,7 +61,7 @@ def resolve_llm_config(settings: Any) -> LlmConfig | None:
 
     if provider == "groq":
         api_key = str(getattr(settings, "groq_api_key", "")).strip()
-        model = str(getattr(settings, "groq_model", "llama-3.1-8b-instant")).strip()
+        model = str(getattr(settings, "groq_model", "qwen/qwen3.8-27b")).strip()
         if not api_key or not model:
             return None
         return LlmConfig(
@@ -153,6 +156,13 @@ def chat_json(
             with httpx.Client(timeout=config.timeout_seconds) as client:
                 resp = client.post(url, headers=headers, json=payload)
         if resp.status_code != 200:
+            logger.warning(
+                "LLM %s (%s) returned HTTP %s: %s",
+                config.provider,
+                config.model,
+                resp.status_code,
+                resp.text[:200],
+            )
             return None
         data = resp.json()
         choices = data.get("choices")
@@ -162,7 +172,8 @@ def chat_json(
         if not isinstance(content, str):
             return None
         return _extract_json_object(content)
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("LLM %s (%s) call failed: %s", config.provider, config.model, exc)
         return None
 
 
