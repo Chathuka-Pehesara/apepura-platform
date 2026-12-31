@@ -24,6 +24,7 @@ export default function AdminHitlPage() {
   const [dossiers, setDossiers] = useState<DossierDraftApi[]>([]);
   const [loading, setLoading] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackKind, setFeedbackKind] = useState<"success" | "error">("success");
 
@@ -155,44 +156,76 @@ export default function AdminHitlPage() {
                 No pending dossiers awaiting approval right now.
               </div>
             ) : (
-              dossiers.map((d) => (
-                <div key={d.incident_id} className="card" style={{ padding: "22px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
-                  <div style={{ display: "grid", gap: "5px" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                      <Link href={`/incidents/${d.incident_id}`} style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a", textDecoration: "none" }}>
-                        {d.reference_code}
-                      </Link>
-                      <span className="preview-chip">Suggested Draft</span>
-                      <span className="badge">{d.status.replaceAll("_", " ")}</span>
+              dossiers.map((d) => {
+                const isOpen = expandedId === d.incident_id;
+                return (
+                <div key={d.incident_id} className="card" style={{ padding: "22px", display: "grid", gap: "14px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
+                    <div style={{ display: "grid", gap: "5px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                        <Link href={`/incidents/${d.incident_id}`} style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a", textDecoration: "none" }}>
+                          {d.reference_code}
+                        </Link>
+                        <span className="preview-chip">Outgoing Letter Draft</span>
+                        <span className="badge">{d.status.replaceAll("_", " ")}</span>
+                      </div>
+                      <div style={{ fontSize: "0.92rem", fontWeight: 600 }}>{d.subject}</div>
+                      <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                        To: <strong>{d.recipient_authority}</strong> — Prepared {new Date(d.created_at).toLocaleString()}
+                      </div>
                     </div>
-                    <div style={{ fontSize: "0.92rem", fontWeight: 600 }}>{d.subject}</div>
-                    <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-                      Proposed recipient: <strong>{d.recipient_authority}</strong> — Created {new Date(d.created_at).toLocaleString()}
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        onClick={() => setExpandedId(isOpen ? null : d.incident_id)}
+                      >
+                        {isOpen ? "Hide Letter" : "Preview Letter"}
+                      </button>
+                      {d.status === "DRAFT_PENDING_APPROVAL" && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            disabled={actingId === d.incident_id}
+                            onClick={() => void decide(d.incident_id, "approve")}
+                          >
+                            <CheckCircle2 size={15} /> Approve
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-danger-outline"
+                            disabled={actingId === d.incident_id}
+                            style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+                            onClick={() => void decide(d.incident_id, "reject")}
+                          >
+                            <XCircle size={15} /> Reject
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
-                  {d.status === "DRAFT_PENDING_APPROVAL" && (
-                    <div style={{ display: "flex", gap: "10px" }}>
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        disabled={actingId === d.incident_id}
-                        onClick={() => void decide(d.incident_id, "approve")}
-                      >
-                        <CheckCircle2 size={15} /> Approve
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-danger-outline"
-                        disabled={actingId === d.incident_id}
-                        style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
-                        onClick={() => void decide(d.incident_id, "reject")}
-                      >
-                        <XCircle size={15} /> Reject
-                      </button>
-                    </div>
+                  {isOpen && (
+                    <pre
+                      style={{
+                        margin: 0,
+                        padding: "14px 16px",
+                        borderRadius: "10px",
+                        background: "#f8fafc",
+                        border: "1px solid #e2e8f0",
+                        fontSize: "0.84rem",
+                        lineHeight: 1.6,
+                        color: "#1e293b",
+                        whiteSpace: "pre-wrap",
+                        fontFamily: "inherit",
+                      }}
+                    >
+                      {d.body_markdown}
+                    </pre>
                   )}
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

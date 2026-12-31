@@ -611,10 +611,18 @@ async def save_dossier_draft_on_incident_db(
 
     factory = get_session_factory()
     async with factory() as session:
-        res = await session.execute(select(Incident).where(Incident.id == incident_id))
-        inc = res.scalar_one_or_none()
-        if inc is None:
+        lat_expr = func.ST_Y(cast(Incident.public_geom, Geometry))
+        lng_expr = func.ST_X(cast(Incident.public_geom, Geometry))
+        res = await session.execute(
+            select(Incident, lat_expr.label("lat"), lng_expr.label("lng")).where(
+                Incident.id == incident_id
+            )
+        )
+        row = res.first()
+        if row is None:
             return None
+        inc = row[0]
+        coords = f"{float(row.lat):.5f}, {float(row.lng):.5f}"
 
         rep_res = await session.execute(
             select(CitizenReport)
@@ -639,15 +647,44 @@ async def save_dossier_draft_on_incident_db(
             else {"authority_name": "Pending Authority Assignment", "authority_type": "LOCAL"}
         )
 
+        summary_source = (
+            str(triage["ai_summary"])
+            if triage.get("ai_summary")
+            else (first_report.raw_text if first_report else "Verified road hazard.")
+        )
+
         dossier = generate_dossier_payload(
             incident_id=str(inc.id),
             reference_code=inc.reference_code,
             proposed_authority=proposed,
-            summary_text=first_report.raw_text if first_report else "Verified road hazard.",
+            summary_text=summary_source,
             severity=inc.severity,
             evidence_count=int(ev_count),
             confirmation_count=0,
         )
+
+        # Upgrade letter content with formal LLM-drafted plain-text letter when AI is enabled
+        from agents.llm_client import draft_authority_letter_with_llm, resolve_llm_config
+
+        from app.core.config import get_settings
+
+        llm_cfg = resolve_llm_config(get_settings())
+        if llm_cfg is not None:
+            letter = draft_authority_letter_with_llm(
+                config=llm_cfg,
+                reference_code=inc.reference_code,
+                recipient_authority=str(
+                    proposed.get("authority_name", "Responsible Road Authority")
+                ),
+                severity=inc.severity,
+                issue_summary=summary_source,
+                coordinates=coords,
+                evidence_count=int(ev_count),
+            )
+            if letter is not None:
+                dossier["subject"] = letter["subject"]
+                dossier["body_markdown"] = letter["body"]
+
         attrs["dossier_draft"] = dossier
         inc.category_attributes = attrs
         await session.commit()

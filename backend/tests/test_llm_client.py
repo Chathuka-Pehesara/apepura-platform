@@ -178,3 +178,54 @@ def test_analyze_image_with_llm_and_prod_settings_guard() -> None:
         )
     )
     assert len(issues) == 3
+
+
+def test_draft_authority_letter_with_llm() -> None:
+    from agents.llm_client import draft_authority_letter_with_llm
+
+    cfg = resolve_llm_config(
+        SimpleNamespace(
+            ai_enabled=True,
+            llm_provider="groq",
+            groq_api_key="test-key",
+            groq_model="qwen/qwen3.8-27b",
+        )
+    )
+    assert cfg is not None
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "subject": "Request for Inspection: Flooding (R2R-6A23B30)",
+                                    "body": (
+                                        "Dear Director,\n\n"
+                                        "We write to request urgent inspection of road flooding."
+                                    ),
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        letter = draft_authority_letter_with_llm(
+            config=cfg,
+            reference_code="R2R-6A23B30",
+            recipient_authority="Provincial Road Development Authority",
+            severity="HIGH",
+            issue_summary="A neighbor reports road flooding.",
+            coordinates="6.91500, 79.94320",
+            evidence_count=1,
+            http_client=client,
+        )
+    assert letter is not None
+    assert "R2R-6A23B30" in letter["subject"]
+    assert "Dear Director" in letter["body"]
