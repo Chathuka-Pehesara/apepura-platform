@@ -257,6 +257,8 @@
     "hideLetter": "Hide Letter",
     "approve": "Approve",
     "reject": "Reject",
+    "redraft": "Re-draft Letter",
+    "redrafting": "Re-drafting...",
     "statuses": {
       "DRAFT_PENDING_APPROVAL": "Waiting for Approval",
       "APPROVED_READY_TO_SEND": "Approved",

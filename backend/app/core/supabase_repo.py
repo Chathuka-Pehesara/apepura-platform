@@ -704,7 +704,10 @@ async def list_pending_dossiers_db() -> list[dict[str, object]]:
         for inc in rows:
             attrs = inc.category_attributes or {}
             dossier = attrs.get("dossier_draft")
-            if isinstance(dossier, dict) and dossier.get("status") == "DRAFT_PENDING_APPROVAL":
+            if isinstance(dossier, dict) and dossier.get("status") in {
+                "DRAFT_PENDING_APPROVAL",
+                "REJECTED",
+            }:
                 pending.append(dossier)
         return pending
 

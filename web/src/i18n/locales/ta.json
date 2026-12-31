@@ -257,6 +257,8 @@
     "hideLetter": "கடிதத்தை மறை",
     "approve": "அங்கீகரி",
     "reject": "நிராகரி",
+    "redraft": "கடிதத்தை மீண்டும் உருவாக்கு",
+    "redrafting": "மீண்டும் உருவாக்கப்படுகிறது...",
     "statuses": {
       "DRAFT_PENDING_APPROVAL": "ஒப்புதல் நிலுவையில்",
       "APPROVED_READY_TO_SEND": "அங்கீகரிக்கப்பட்டது",

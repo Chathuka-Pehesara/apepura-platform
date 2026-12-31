@@ -12,7 +12,11 @@ from pydantic import BaseModel
 from app.core.audit import ActorType, AuditService, InMemoryAuditStore
 from app.core.config import get_settings
 from app.core.rbac import Principal, RoleCode, require_roles
-from app.core.supabase_repo import decide_dossier_db, list_pending_dossiers_db
+from app.core.supabase_repo import (
+    decide_dossier_db,
+    list_pending_dossiers_db,
+    save_dossier_draft_on_incident_db,
+)
 
 
 class DossierDraft(BaseModel):
@@ -221,3 +225,21 @@ async def reject_dossier(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post(
+    "/{dossier_id}/redraft",
+    response_model=DossierDraft,
+    summary="Re-draft Outgoing Letter (AG-005)",
+)
+async def redraft_dossier(
+    dossier_id: uuid.UUID,
+    principal: Principal = Depends(_APPROVER_GUARD),  # noqa: B008
+) -> DossierDraft:
+    _ = principal
+    if get_settings().environment != "test":
+        draft = await save_dossier_draft_on_incident_db(incident_id=dossier_id)
+        if draft is None:
+            raise HTTPException(status_code=404, detail="Incident not found.")
+        return _dossier_dict_to_model(draft)
+    raise HTTPException(status_code=501, detail="Re-draft requires hosted database mode.")

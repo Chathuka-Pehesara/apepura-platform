@@ -95,6 +95,34 @@ export default function AdminHitlPage() {
     }
   }
 
+  async function redraft(incidentId: string) {
+    if (!accessToken) return;
+    setActingId(incidentId);
+    setFeedback(null);
+    try {
+      const res = await fetch(`${API_BASE}/dossiers/${incidentId}/redraft`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (res.ok) {
+        const updated = (await res.json()) as DossierDraftApi;
+        setDossiers((prev) => prev.map((d) => (d.incident_id === incidentId ? updated : d)));
+        setExpandedId(incidentId);
+        setFeedbackKind("success");
+        setFeedback(`${updated.reference_code} letter has been re-drafted for review.`);
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { detail?: string };
+        setFeedbackKind("error");
+        setFeedback(err.detail ?? "Could not re-draft letter.");
+      }
+    } catch {
+      setFeedbackKind("error");
+      setFeedback("Network error while re-drafting letter.");
+    } finally {
+      setActingId(null);
+    }
+  }
+
   return (
     <AppShell>
       {!ready ? null : !isStaff ? (
@@ -187,6 +215,17 @@ export default function AdminHitlPage() {
                       >
                         {isOpen ? t.hitl.hideLetter : t.hitl.previewLetter}
                       </button>
+                      {d.status === "REJECTED" && (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          disabled={actingId === d.incident_id}
+                          onClick={() => void redraft(d.incident_id)}
+                        >
+                          <RefreshCw size={14} />{" "}
+                          {actingId === d.incident_id ? t.hitl.redrafting : t.hitl.redraft}
+                        </button>
+                      )}
                       {d.status === "DRAFT_PENDING_APPROVAL" && (
                         <>
                           <button

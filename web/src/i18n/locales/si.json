@@ -257,6 +257,8 @@
     "hideLetter": "ලිපිය සඟවන්න",
     "approve": "අනුමත කරන්න",
     "reject": "ප්‍රතික්ෂේප කරන්න",
+    "redraft": "ලිපිය නැවත සකසන්න",
+    "redrafting": "නැවත සකසමින්...",
     "statuses": {
       "DRAFT_PENDING_APPROVAL": "අනුමැතිය අපේක්ෂිතයි",
       "APPROVED_READY_TO_SEND": "අනුමත කළා",
