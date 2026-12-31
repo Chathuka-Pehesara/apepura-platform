@@ -117,6 +117,7 @@ async def submit_report(
                     config=llm_cfg,
                     scrubbed_text=scrub_pii(payload.raw_text),
                     road_class=road_class,
+                    language=payload.language,
                     nearby_lookup=lambda: nearby_dups,
                 )
 

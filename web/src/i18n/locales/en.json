@@ -240,6 +240,29 @@
       "AGENT_DISABLED": "Check Paused"
     }
   },
+  "hitl": {
+    "title": "Approval Queue",
+    "subtitle": "Review every drafted outgoing letter before it is sent to a road authority.",
+    "restrictedTitle": "Restricted Access",
+    "restrictedSub": "Reviewer or Administrator sign-in is required to approve outgoing letters.",
+    "signIn": "Sign In",
+    "refresh": "Refresh",
+    "backToAdmin": "Back to Admin Console",
+    "loading": "Loading pending letters...",
+    "empty": "No outgoing letters awaiting approval right now.",
+    "draftBadge": "Outgoing Letter Draft",
+    "toLabel": "To:",
+    "preparedLabel": "Prepared",
+    "previewLetter": "Preview Letter",
+    "hideLetter": "Hide Letter",
+    "approve": "Approve",
+    "reject": "Reject",
+    "statuses": {
+      "DRAFT_PENDING_APPROVAL": "Waiting for Approval",
+      "APPROVED_READY_TO_SEND": "Approved",
+      "REJECTED": "Rejected"
+    }
+  },
   "footer": {
     "explore": "Explore",
     "privacyLanguage": "Privacy & Language",

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, FileCheck2, Lock, RefreshCw, XCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { useAuthSession } from "@/lib/auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
@@ -21,6 +22,7 @@ interface DossierDraftApi {
 
 export default function AdminHitlPage() {
   const { user, isStaff, ready } = useAuthSession();
+  const { t } = useLocale();
   const [dossiers, setDossiers] = useState<DossierDraftApi[]>([]);
   const [loading, setLoading] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
@@ -101,11 +103,11 @@ export default function AdminHitlPage() {
             <div className="kpi-icon-circle" style={{ margin: "0 auto 12px", background: "#fee2e2", color: "#b91c1c" }}>
               <Lock size={20} />
             </div>
-            <h1 style={{ margin: "0 0 8px", fontSize: "1.35rem" }}>Restricted Access</h1>
+            <h1 style={{ margin: "0 0 8px", fontSize: "1.35rem" }}>{t.hitl.restrictedTitle}</h1>
             <p style={{ margin: "0 0 18px", color: "var(--muted)", fontSize: "0.9rem" }}>
-              Moderator or Administrator sign-in is required to approve authority dossiers.
+              {t.hitl.restrictedSub}
             </p>
-            <Link href="/login?tab=login" className="btn-primary">Sign In</Link>
+            <Link href="/login?tab=login" className="btn-primary">{t.hitl.signIn}</Link>
           </div>
         </div>
       ) : (
@@ -116,17 +118,17 @@ export default function AdminHitlPage() {
                 <FileCheck2 size={20} />
               </span>
               <div>
-                <h1 style={{ margin: 0, fontSize: "1.4rem" }}>Human Approval Queue</h1>
+                <h1 style={{ margin: 0, fontSize: "1.4rem" }}>{t.hitl.title}</h1>
                 <p style={{ margin: "2px 0 0", fontSize: "0.86rem", color: "var(--muted)" }}>
-                  Review every drafted report before any message is sent to an authority.
+                  {t.hitl.subtitle}
                 </p>
               </div>
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <button type="button" className="btn-outline" onClick={() => void loadPending()} disabled={loading}>
-                <RefreshCw size={14} /> Refresh
+                <RefreshCw size={14} /> {t.hitl.refresh}
               </button>
-              <Link href="/admin" className="btn-outline">Back to Admin Console</Link>
+              <Link href="/admin" className="btn-outline">{t.hitl.backToAdmin}</Link>
             </div>
           </div>
 
@@ -149,11 +151,11 @@ export default function AdminHitlPage() {
           <div style={{ display: "grid", gap: "14px" }}>
             {loading ? (
               <div className="card" style={{ padding: "32px", textAlign: "center", color: "var(--muted)", fontSize: "0.9rem" }}>
-                Loading pending dossiers...
+                {t.hitl.loading}
               </div>
             ) : dossiers.length === 0 ? (
               <div className="card" style={{ padding: "32px", textAlign: "center", color: "var(--muted)", fontSize: "0.9rem" }}>
-                No pending dossiers awaiting approval right now.
+                {t.hitl.empty}
               </div>
             ) : (
               dossiers.map((d) => {
@@ -166,12 +168,15 @@ export default function AdminHitlPage() {
                         <Link href={`/incidents/${d.incident_id}`} style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a", textDecoration: "none" }}>
                           {d.reference_code}
                         </Link>
-                        <span className="preview-chip">Outgoing Letter Draft</span>
-                        <span className="badge">{d.status.replaceAll("_", " ")}</span>
+                        <span className="preview-chip">{t.hitl.draftBadge}</span>
+                        <span className="badge">
+                          {t.hitl.statuses[d.status as keyof typeof t.hitl.statuses] ??
+                            d.status.replaceAll("_", " ")}
+                        </span>
                       </div>
                       <div style={{ fontSize: "0.92rem", fontWeight: 600 }}>{d.subject}</div>
                       <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-                        To: <strong>{d.recipient_authority}</strong> — Prepared {new Date(d.created_at).toLocaleString()}
+                        {t.hitl.toLabel} <strong>{d.recipient_authority}</strong> — {t.hitl.preparedLabel} {new Date(d.created_at).toLocaleString()}
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
@@ -180,7 +185,7 @@ export default function AdminHitlPage() {
                         className="btn-outline"
                         onClick={() => setExpandedId(isOpen ? null : d.incident_id)}
                       >
-                        {isOpen ? "Hide Letter" : "Preview Letter"}
+                        {isOpen ? t.hitl.hideLetter : t.hitl.previewLetter}
                       </button>
                       {d.status === "DRAFT_PENDING_APPROVAL" && (
                         <>
@@ -190,7 +195,7 @@ export default function AdminHitlPage() {
                             disabled={actingId === d.incident_id}
                             onClick={() => void decide(d.incident_id, "approve")}
                           >
-                            <CheckCircle2 size={15} /> Approve
+                            <CheckCircle2 size={15} /> {t.hitl.approve}
                           </button>
                           <button
                             type="button"
@@ -199,7 +204,7 @@ export default function AdminHitlPage() {
                             style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
                             onClick={() => void decide(d.incident_id, "reject")}
                           >
-                            <XCircle size={15} /> Reject
+                            <XCircle size={15} /> {t.hitl.reject}
                           </button>
                         </>
                       )}
