@@ -200,9 +200,16 @@ export default function ReportWizardPage() {
             headers: { Authorization: `Bearer ${user.accessToken}` },
             body: form,
           }).catch(() => null);
-          photoNote = upRes?.ok
-            ? " Photo uploaded!"
-            : " (Report saved, but photo upload needs SUPABASE_SERVICE_ROLE_KEY in .env.)";
+          if (upRes?.ok) {
+            photoNote = " Photo uploaded!";
+          } else {
+            const errBody = upRes
+              ? ((await upRes.json().catch(() => ({}))) as { detail?: string })
+              : null;
+            photoNote = errBody?.detail
+              ? ` (Report saved, but photo upload failed: ${errBody.detail})`
+              : " (Report saved, but photo upload could not reach the server.)";
+          }
         }
         setPhotoBlob(null);
         setCompressedInfo(null);
