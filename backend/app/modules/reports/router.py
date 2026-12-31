@@ -88,13 +88,13 @@ async def submit_report(
     cfg = get_settings()
     if cfg.environment != "test":
         road_class = str(payload.category_attributes.get("road_class", "R"))
-        triage = run_live_triage(raw_text=payload.raw_text, road_class=road_class)
+        nearby_dups: list[dict[str, object]] = []
         if get_agent_ops_service().is_enabled("AG-003"):
             try:
                 nearby = await find_nearby_open_incidents_db(
                     lat=payload.lat, lng=payload.lng, radius_m=100, limit=5
                 )
-                triage["possible_duplicates"] = [
+                nearby_dups = [
                     {
                         "id": str(item["id"]),
                         "reference_code": str(item["reference_code"]),
@@ -103,7 +103,26 @@ async def submit_report(
                     for item in nearby
                 ]
             except Exception:
-                triage["possible_duplicates"] = []
+                nearby_dups = []
+
+        triage: dict[str, object] | None = None
+        if cfg.ai_enabled and get_agent_ops_service().is_enabled("AG-002"):
+            from agents.llm_client import resolve_llm_config
+            from agents.nodes.ag002_multimodal import scrub_pii
+            from agents.tool_agent import run_tool_calling_agent
+
+            llm_cfg = resolve_llm_config(cfg)
+            if llm_cfg is not None:
+                triage = run_tool_calling_agent(
+                    config=llm_cfg,
+                    scrubbed_text=scrub_pii(payload.raw_text),
+                    road_class=road_class,
+                    nearby_lookup=lambda: nearby_dups,
+                )
+
+        if triage is None:
+            triage = run_live_triage(raw_text=payload.raw_text, road_class=road_class)
+            triage["possible_duplicates"] = nearby_dups
         return await create_report_and_incident_db(
             reporter_id=principal.user_id,
             payload=payload,

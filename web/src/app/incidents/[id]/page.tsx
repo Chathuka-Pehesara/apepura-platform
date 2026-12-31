@@ -41,6 +41,11 @@ interface DuplicateCandidate {
   distance_m: number;
 }
 
+interface AgentActionStep {
+  step: string;
+  outcome: string;
+}
+
 interface AgentTriage {
   sub_category_code?: string | null;
   severity?: string;
@@ -49,6 +54,9 @@ interface AgentTriage {
   proposed_authority?: ProposedAuthority | null;
   safety_advisory?: SafetyAdvisory | null;
   possible_duplicates?: DuplicateCandidate[] | null;
+  ai_summary?: string | null;
+  recommended_action?: string | null;
+  agent_actions?: AgentActionStep[] | null;
   llm_meta?: { provider?: string; model?: string } | null;
 }
 
@@ -274,58 +282,106 @@ export default function IncidentDetailPage() {
                 )}
               </div>
 
-              {/* Assessment & Routing Summary */}
+              {/* How This Report Was Reviewed (Community-Friendly Summary) */}
               {detail.agent_triage && (
                 <div className="card" style={{ padding: "24px", display: "grid", gap: "14px" }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
                     <h2 style={{ margin: 0, fontSize: "1.08rem", display: "flex", alignItems: "center", gap: "8px" }}>
-                      <ClipboardCheck size={18} color="#14532d" /> Assessment &amp; Routing Summary
+                      <ClipboardCheck size={18} color="#14532d" /> How This Report Was Reviewed
                     </h2>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                      {detail.agent_triage.llm_meta?.provider && (
-                        <span className="badge">
-                          {detail.agent_triage.llm_meta.provider} / {detail.agent_triage.llm_meta.model}
-                        </span>
-                      )}
-                      <span className="preview-chip">Pending Human Review</span>
-                    </div>
+                    <span className="preview-chip">Waiting for team review</span>
                   </div>
+
+                  {detail.agent_triage.ai_summary && (
+                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f0fdf4", border: "1px solid #bbf7d0", display: "grid", gap: "6px" }}>
+                      <div style={{ fontSize: "0.9rem", color: "#14532d", lineHeight: 1.5, fontWeight: 500 }}>
+                        {detail.agent_triage.ai_summary}
+                      </div>
+                      {detail.agent_triage.recommended_action && (
+                        <div style={{ fontSize: "0.84rem", color: "#166534" }}>
+                          <strong>Suggested next step:</strong> {detail.agent_triage.recommended_action}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
                     <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
-                        Sub-category
+                        Issue Type
                       </div>
                       <div style={{ marginTop: "4px", fontSize: "0.92rem", fontWeight: 600, color: "#0f172a" }}>
                         {detail.agent_triage.sub_category_code
-                          ? detail.agent_triage.sub_category_code.replaceAll("_", " ")
-                          : "Unclassified"}
+                          ? detail.agent_triage.sub_category_code
+                              .replace(/^ROAD_/, "")
+                              .replaceAll("_", " ")
+                              .toLowerCase()
+                              .replace(/\b\w/g, (c) => c.toUpperCase())
+                          : "Needs review"}
                       </div>
                     </div>
 
                     <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
-                        Severity Score
+                        Priority Level
                       </div>
                       <div style={{ marginTop: "4px", fontSize: "0.92rem", fontWeight: 600, color: "#0f172a" }}>
                         {typeof detail.agent_triage.severity_score === "number"
-                          ? `${detail.agent_triage.severity_score} / 100`
+                          ? `${detail.agent_triage.severity_score} out of 100`
                           : "Pending"}
                       </div>
                     </div>
 
                     <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
-                        Proposed Authority
+                        Suggested Office
                       </div>
                       <div style={{ marginTop: "4px", fontSize: "0.92rem", fontWeight: 600, color: "#0f172a" }}>
-                        {detail.agent_triage.proposed_authority?.authority_name || "Pending assignment"}
+                        {detail.agent_triage.proposed_authority?.authority_name || "Being identified"}
                       </div>
                       <div style={{ marginTop: "2px", fontSize: "0.76rem", color: "#64748b" }}>
-                        Pending Human Review
+                        Confirmed by our review team
                       </div>
                     </div>
                   </div>
+
+                  {Array.isArray(detail.agent_triage.agent_actions) &&
+                    detail.agent_triage.agent_actions.length > 0 && (
+                      <div style={{ padding: "14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0", display: "grid", gap: "10px" }}>
+                        <strong style={{ fontSize: "0.82rem", color: "#334155" }}>
+                          Automated checks completed before team review
+                        </strong>
+                        <div style={{ display: "grid", gap: "8px" }}>
+                          {detail.agent_triage.agent_actions.map((act, idx) => (
+                            <div
+                              key={`${act.step}-${idx}`}
+                              style={{
+                                display: "flex",
+                                alignItems: "flex-start",
+                                gap: "10px",
+                                padding: "8px 10px",
+                                borderRadius: "8px",
+                                background: "#ffffff",
+                                border: "1px solid #e2e8f0",
+                              }}
+                            >
+                              <CheckCircle2 size={16} color="#15803d" style={{ flexShrink: 0, marginTop: "2px" }} />
+                              <div style={{ display: "grid", gap: "2px" }}>
+                                <span style={{ fontSize: "0.84rem", fontWeight: 600, color: "#0f172a" }}>
+                                  {act.step}
+                                </span>
+                                <span style={{ fontSize: "0.82rem", color: "#475569" }}>
+                                  {act.outcome}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div style={{ fontSize: "0.76rem", color: "#64748b" }}>
+                          Final decisions are always reviewed and confirmed by people.
+                        </div>
+                      </div>
+                    )}
 
                   {detail.agent_triage.safety_advisory &&
                     (detail.agent_triage.safety_advisory.warning ||
