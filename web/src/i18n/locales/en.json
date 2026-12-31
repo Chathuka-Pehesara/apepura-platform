@@ -198,6 +198,48 @@
     "tabMcp": "Safety & Integrations",
     "tabAuthorities": "LK Authorities"
   },
+  "review": {
+    "title": "How This Report Was Reviewed",
+    "waiting": "Waiting for team review",
+    "nextStep": "Suggested next step:",
+    "issueType": "Issue Type",
+    "needsReview": "Needs review",
+    "priorityLevel": "Priority Level",
+    "outOf100": "out of 100",
+    "pending": "Pending",
+    "suggestedOffice": "Suggested Office",
+    "identifying": "Being identified",
+    "confirmedByTeam": "Confirmed by our review team",
+    "checksTitle": "Automated checks completed before team review",
+    "finalNote": "Final decisions are always reviewed and confirmed by people.",
+    "safetyAdvisory": "Safety Advisory:",
+    "nearbyDuplicates": "Possible Nearby Duplicates",
+    "away": "m away",
+    "repairTitle": "Repair Verification Check",
+    "repairNote": "Advisory only — a reviewer must confirm before marking an issue resolved.",
+    "steps": {
+      "Checked nearby reports": "Checked nearby reports",
+      "Estimated urgency": "Estimated urgency",
+      "Suggested responsible office": "Suggested responsible office"
+    },
+    "subCategories": {
+      "ROAD_POTHOLE": "Pothole",
+      "ROAD_FLOODING": "Flooding",
+      "ROAD_DRAINAGE_BLOCKED": "Blocked Drainage",
+      "ROAD_BRIDGE_DAMAGE": "Bridge Damage",
+      "ROAD_SIGN_DAMAGE": "Sign Damage",
+      "ROAD_SURFACE_DAMAGE": "Surface Damage",
+      "ROAD_CRACK": "Road Crack",
+      "NEEDS_HUMAN_TRIAGE": "Needs review"
+    },
+    "recommendations": {
+      "INSUFFICIENT_EVIDENCE": "More Photos Needed",
+      "NEEDS_REINSPECTION": "Needs Re-inspection",
+      "RECOMMEND_CLOSURE": "Ready to Close",
+      "REQUEST_COMMUNITY_CONFIRMATION": "Awaiting Community Check",
+      "AGENT_DISABLED": "Check Paused"
+    }
+  },
   "footer": {
     "explore": "Explore",
     "privacyLanguage": "Privacy & Language",

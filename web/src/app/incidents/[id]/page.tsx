@@ -287,9 +287,9 @@ export default function IncidentDetailPage() {
                 <div className="card" style={{ padding: "24px", display: "grid", gap: "14px" }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
                     <h2 style={{ margin: 0, fontSize: "1.08rem", display: "flex", alignItems: "center", gap: "8px" }}>
-                      <ClipboardCheck size={18} color="#14532d" /> How This Report Was Reviewed
+                      <ClipboardCheck size={18} color="#14532d" /> {t.review.title}
                     </h2>
-                    <span className="preview-chip">Waiting for team review</span>
+                    <span className="preview-chip">{t.review.waiting}</span>
                   </div>
 
                   {detail.agent_triage.ai_summary && (
@@ -299,7 +299,7 @@ export default function IncidentDetailPage() {
                       </div>
                       {detail.agent_triage.recommended_action && (
                         <div style={{ fontSize: "0.84rem", color: "#166534" }}>
-                          <strong>Suggested next step:</strong> {detail.agent_triage.recommended_action}
+                          <strong>{t.review.nextStep}</strong> {detail.agent_triage.recommended_action}
                         </div>
                       )}
                     </div>
@@ -308,39 +308,42 @@ export default function IncidentDetailPage() {
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
                     <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
-                        Issue Type
+                        {t.review.issueType}
                       </div>
                       <div style={{ marginTop: "4px", fontSize: "0.92rem", fontWeight: 600, color: "#0f172a" }}>
                         {detail.agent_triage.sub_category_code
-                          ? detail.agent_triage.sub_category_code
+                          ? (t.review.subCategories[
+                              detail.agent_triage.sub_category_code as keyof typeof t.review.subCategories
+                            ] ??
+                            detail.agent_triage.sub_category_code
                               .replace(/^ROAD_/, "")
                               .replaceAll("_", " ")
                               .toLowerCase()
-                              .replace(/\b\w/g, (c) => c.toUpperCase())
-                          : "Needs review"}
+                              .replace(/\b\w/g, (c) => c.toUpperCase()))
+                          : t.review.needsReview}
                       </div>
                     </div>
 
                     <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
-                        Priority Level
+                        {t.review.priorityLevel}
                       </div>
                       <div style={{ marginTop: "4px", fontSize: "0.92rem", fontWeight: 600, color: "#0f172a" }}>
                         {typeof detail.agent_triage.severity_score === "number"
-                          ? `${detail.agent_triage.severity_score} out of 100`
-                          : "Pending"}
+                          ? `${detail.agent_triage.severity_score} ${t.review.outOf100}`
+                          : t.review.pending}
                       </div>
                     </div>
 
                     <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
-                        Suggested Office
+                        {t.review.suggestedOffice}
                       </div>
                       <div style={{ marginTop: "4px", fontSize: "0.92rem", fontWeight: 600, color: "#0f172a" }}>
-                        {detail.agent_triage.proposed_authority?.authority_name || "Being identified"}
+                        {detail.agent_triage.proposed_authority?.authority_name || t.review.identifying}
                       </div>
                       <div style={{ marginTop: "2px", fontSize: "0.76rem", color: "#64748b" }}>
-                        Confirmed by our review team
+                        {t.review.confirmedByTeam}
                       </div>
                     </div>
                   </div>
@@ -349,7 +352,7 @@ export default function IncidentDetailPage() {
                     detail.agent_triage.agent_actions.length > 0 && (
                       <div style={{ padding: "14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0", display: "grid", gap: "10px" }}>
                         <strong style={{ fontSize: "0.82rem", color: "#334155" }}>
-                          Automated checks completed before team review
+                          {t.review.checksTitle}
                         </strong>
                         <div style={{ display: "grid", gap: "8px" }}>
                           {detail.agent_triage.agent_actions.map((act, idx) => (
@@ -368,7 +371,7 @@ export default function IncidentDetailPage() {
                               <CheckCircle2 size={16} color="#15803d" style={{ flexShrink: 0, marginTop: "2px" }} />
                               <div style={{ display: "grid", gap: "2px" }}>
                                 <span style={{ fontSize: "0.84rem", fontWeight: 600, color: "#0f172a" }}>
-                                  {act.step}
+                                  {t.review.steps[act.step as keyof typeof t.review.steps] ?? act.step}
                                 </span>
                                 <span style={{ fontSize: "0.82rem", color: "#475569" }}>
                                   {act.outcome}
@@ -378,7 +381,7 @@ export default function IncidentDetailPage() {
                           ))}
                         </div>
                         <div style={{ fontSize: "0.76rem", color: "#64748b" }}>
-                          Final decisions are always reviewed and confirmed by people.
+                          {t.review.finalNote}
                         </div>
                       </div>
                     )}
@@ -400,7 +403,7 @@ export default function IncidentDetailPage() {
                       >
                         <ShieldAlert size={18} color="#92400e" style={{ flexShrink: 0, marginTop: "1px" }} />
                         <div style={{ fontSize: "0.86rem", color: "#78350f", lineHeight: 1.5 }}>
-                          <strong>Safety Advisory:</strong>{" "}
+                          <strong>{t.review.safetyAdvisory}</strong>{" "}
                           {detail.agent_triage.safety_advisory.warning ||
                             detail.agent_triage.safety_advisory.guidance ||
                             detail.agent_triage.safety_advisory.recommended_action}
@@ -412,7 +415,7 @@ export default function IncidentDetailPage() {
                     detail.agent_triage.possible_duplicates.length > 0 && (
                       <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0", display: "grid", gap: "8px" }}>
                         <strong style={{ fontSize: "0.82rem", color: "#334155" }}>
-                          Possible Nearby Duplicates ({detail.agent_triage.possible_duplicates.length})
+                          {t.review.nearbyDuplicates} ({detail.agent_triage.possible_duplicates.length})
                         </strong>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                           {detail.agent_triage.possible_duplicates.map((dup) => (
@@ -430,7 +433,7 @@ export default function IncidentDetailPage() {
                                 fontWeight: 600,
                               }}
                             >
-                              {dup.reference_code} ({Math.round(dup.distance_m)} m away)
+                              {dup.reference_code} ({Math.round(dup.distance_m)} {t.review.away})
                             </Link>
                           ))}
                         </div>
@@ -443,14 +446,18 @@ export default function IncidentDetailPage() {
               {repairCheck && (
                 <div className="card" style={{ padding: "20px 24px", display: "grid", gap: "8px" }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-                    <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Repair Verification Check</h2>
-                    <span className="badge">{repairCheck.recommendation.replaceAll("_", " ")}</span>
+                    <h2 style={{ margin: 0, fontSize: "1.02rem" }}>{t.review.repairTitle}</h2>
+                    <span className="badge">
+                      {t.review.recommendations[
+                        repairCheck.recommendation as keyof typeof t.review.recommendations
+                      ] ?? repairCheck.recommendation.replaceAll("_", " ")}
+                    </span>
                   </div>
                   <p style={{ margin: 0, fontSize: "0.87rem", color: "#475569", lineHeight: 1.5 }}>
                     {repairCheck.rationale}
                   </p>
                   <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
-                    Advisory only — a moderator must confirm before marking an issue resolved.
+                    {t.review.repairNote}
                   </div>
                 </div>
               )}

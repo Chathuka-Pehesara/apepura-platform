@@ -198,6 +198,48 @@
     "tabMcp": "ආරක්ෂාව සහ සම්බන්ධතා",
     "tabAuthorities": "ශ්‍රී ලංකා ආයතන"
   },
+  "review": {
+    "title": "මෙම වාර්තාව සමාලෝචනය කළ ආකාරය",
+    "waiting": "කණ්ඩායම් සමාලෝචනය සඳහා රැඳී සිටී",
+    "nextStep": "යෝජිත ඊළඟ පියවර:",
+    "issueType": "ගැටලු වර්ගය",
+    "needsReview": "සමාලෝචනය අවශ්‍යයි",
+    "priorityLevel": "ප්‍රමුඛතා මට්ටම",
+    "outOf100": "100 න්",
+    "pending": "පොරොත්තුවෙන්",
+    "suggestedOffice": "යෝජිත ආයතනය",
+    "identifying": "හඳුනා ගනිමින් පවතී",
+    "confirmedByTeam": "අපගේ සමාලෝචන කණ්ඩායම විසින් තහවුරු කරනු ලැබේ",
+    "checksTitle": "කණ්ඩායම් සමාලෝචනයට පෙර සම්පූර්ණ කළ ස්වයංක්‍රීය පරීක්ෂාවන්",
+    "finalNote": "අවසන් තීරණ සෑම විටම පුද්ගලයින් විසින් සමාලෝචනය කර තහවුරු කරනු ලැබේ.",
+    "safetyAdvisory": "ආරක්ෂිත නිවේදනය:",
+    "nearbyDuplicates": "ආසන්නව ඇති සමාන වාර්තා",
+    "away": "මී. දුරින්",
+    "repairTitle": "අලුත්වැඩියා තහවුරු කිරීමේ පරීක්ෂාව",
+    "repairNote": "මෙය උපදෙසක් පමණි — ගැටලුවක් විසඳූ බව සටහන් කිරීමට පෙර සමාලෝචකයෙකු තහවුරු කළ යුතුය.",
+    "steps": {
+      "Checked nearby reports": "ආසන්න වාර්තා පරීක්ෂා කළා",
+      "Estimated urgency": "හදිසිභාවය තක්සේරු කළා",
+      "Suggested responsible office": "වගකිවයුතු ආයතනය යෝජනා කළා"
+    },
+    "subCategories": {
+      "ROAD_POTHOLE": "වළවල්",
+      "ROAD_FLOODING": "ගංවතුර",
+      "ROAD_DRAINAGE_BLOCKED": "අවහිර වූ කාණු",
+      "ROAD_BRIDGE_DAMAGE": "පාලම් හානි",
+      "ROAD_SIGN_DAMAGE": "මාර්ග පුවරු හානි",
+      "ROAD_SURFACE_DAMAGE": "මාර්ග මතුපිට හානි",
+      "ROAD_CRACK": "මාර්ග ඉරිතැලීම්",
+      "NEEDS_HUMAN_TRIAGE": "සමාලෝචනය අවශ්‍යයි"
+    },
+    "recommendations": {
+      "INSUFFICIENT_EVIDENCE": "තවත් ඡායාරූප අවශ්‍යයි",
+      "NEEDS_REINSPECTION": "නැවත පරීක්ෂාව අවශ්‍යයි",
+      "RECOMMEND_CLOSURE": "වසා දැමීමට සූදානම්",
+      "REQUEST_COMMUNITY_CONFIRMATION": "ප්‍රජා තහවුරු කිරීම අපේක්ෂිතයි",
+      "AGENT_DISABLED": "පරීක්ෂාව නවතා ඇත"
+    }
+  },
   "footer": {
     "explore": "ගවේෂණය කරන්න",
     "privacyLanguage": "පෞද්ගලිකත්වය සහ භාෂාව",
