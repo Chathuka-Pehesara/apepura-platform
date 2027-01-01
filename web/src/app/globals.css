@@ -1835,3 +1835,217 @@ html[lang="ta"] .maplibregl-popup.apepura-popup {
 .map-card-link:hover {
   background: #166534;
 }
+
+/* =========================================================
+   High-Craft Flat Motion Primitives
+   (Tap Pill Glide, Hold-to-Confirm, Button-to-Progress)
+   ========================================================= */
+
+.glide-tab-bar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: #f1f5f9;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 12px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.glide-tab-pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  pointer-events: none;
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.glide-tab-btn {
+  position: relative;
+  z-index: 1;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 9px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: color 200ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glide-tab-btn:hover {
+  color: var(--text);
+}
+
+.glide-tab-btn:active {
+  transform: scale(0.97);
+}
+
+.glide-tab-btn-active {
+  color: #0f172a;
+}
+
+.hold-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 13px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    opacity 180ms ease;
+}
+
+.hold-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.hold-btn-active {
+  transform: scale(0.97);
+}
+
+.hold-btn-primary {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.hold-btn-primary .hold-btn-fill {
+  background: #dcfce7;
+}
+
+.hold-btn-primary:hover:not(:disabled) {
+  border-color: #15803d;
+}
+
+.hold-btn-danger {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.hold-btn-danger .hold-btn-fill {
+  background: #fecaca;
+}
+
+.hold-btn-danger:hover:not(:disabled) {
+  border-color: #dc2626;
+}
+
+.hold-btn-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  pointer-events: none;
+  transition: transform 60ms linear;
+}
+
+.hold-btn-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.progress-morph-btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms ease,
+    box-shadow 220ms ease,
+    opacity 180ms ease;
+}
+
+.progress-morph-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.progress-morph-btn.is-loading {
+  cursor: wait;
+}
+
+.progress-morph-btn.is-success {
+  background: #15803d !important;
+  color: #ffffff !important;
+}
+
+.progress-morph-track {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 42%;
+  background: rgba(255, 255, 255, 0.85);
+  animation: progress-sweep 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.progress-morph-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.motion-spin {
+  animation: motion-rotate 0.8s linear infinite;
+}
+
+@keyframes progress-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@keyframes motion-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glide-tab-pill,
+  .glide-tab-btn,
+  .hold-btn,
+  .hold-btn-fill,
+  .progress-morph-btn,
+  .progress-morph-track,
+  .motion-spin {
+    transition: none !important;
+    animation: none !important;
+  }
+}

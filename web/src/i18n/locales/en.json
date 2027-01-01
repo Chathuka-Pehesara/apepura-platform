@@ -265,6 +265,12 @@
       "REJECTED": "Rejected"
     }
   },
+  "motion": {
+    "holdToResolve": "Hold to Resolve",
+    "holdToReject": "Hold to Reject",
+    "keepHolding": "Keep holding...",
+    "done": "Done"
+  },
   "footer": {
     "explore": "Explore",
     "privacyLanguage": "Privacy & Language",

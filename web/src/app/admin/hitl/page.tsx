@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, FileCheck2, Lock, RefreshCw, XCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { HoldToConfirmButton, ProgressActionButton } from "@/components/MotionControls";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { useAuthSession } from "@/lib/auth";
 
@@ -216,35 +217,33 @@ export default function AdminHitlPage() {
                         {isOpen ? t.hitl.hideLetter : t.hitl.previewLetter}
                       </button>
                       {d.status === "REJECTED" && (
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          disabled={actingId === d.incident_id}
-                          onClick={() => void redraft(d.incident_id)}
-                        >
-                          <RefreshCw size={14} />{" "}
-                          {actingId === d.incident_id ? t.hitl.redrafting : t.hitl.redraft}
-                        </button>
+                        <ProgressActionButton
+                          state={actingId === d.incident_id ? "loading" : "idle"}
+                          idleLabel={t.hitl.redraft}
+                          loadingLabel={t.hitl.redrafting}
+                          successLabel={t.motion.done}
+                          icon={<RefreshCw size={14} />}
+                          onClick={() => redraft(d.incident_id)}
+                        />
                       )}
                       {d.status === "DRAFT_PENDING_APPROVAL" && (
                         <>
-                          <button
-                            type="button"
-                            className="btn-primary"
+                          <ProgressActionButton
+                            state={actingId === d.incident_id ? "loading" : "idle"}
+                            idleLabel={t.hitl.approve}
+                            loadingLabel={t.hitl.loading}
+                            successLabel={t.motion.done}
+                            icon={<CheckCircle2 size={15} />}
+                            onClick={() => decide(d.incident_id, "approve")}
+                          />
+                          <HoldToConfirmButton
+                            label={t.motion.holdToReject}
+                            holdingLabel={t.motion.keepHolding}
+                            tone="danger"
                             disabled={actingId === d.incident_id}
-                            onClick={() => void decide(d.incident_id, "approve")}
-                          >
-                            <CheckCircle2 size={15} /> {t.hitl.approve}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-danger-outline"
-                            disabled={actingId === d.incident_id}
-                            style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
-                            onClick={() => void decide(d.incident_id, "reject")}
-                          >
-                            <XCircle size={15} /> {t.hitl.reject}
-                          </button>
+                            icon={<XCircle size={15} />}
+                            onConfirm={() => decide(d.incident_id, "reject")}
+                          />
                         </>
                       )}
                     </div>

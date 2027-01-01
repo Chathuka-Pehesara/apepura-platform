@@ -14,6 +14,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { ProgressActionButton } from "@/components/MotionControls";
 import { useLocale } from "@/i18n/LocaleProvider";
 import type { PublicIncidentPin } from "@/lib/api";
 import { useAuthSession } from "@/lib/auth";
@@ -403,19 +404,15 @@ export default function ReportWizardPage() {
                 </div>
               </div>
 
-              <button
+              <ProgressActionButton
                 type="submit"
-                className="btn-primary"
-                disabled={submitting}
+                state={submitting ? "loading" : statusKind === "success" ? "success" : "idle"}
+                idleLabel={isAuthenticated ? t.report.submit : t.report.signInRequiredBtn}
+                loadingLabel={t.report.submitting}
+                successLabel={t.motion.done}
+                icon={<Send size={16} />}
                 style={{ justifyContent: "center", padding: "14px 22px", fontSize: "0.96rem" }}
-              >
-                <Send size={16} />{" "}
-                {submitting
-                  ? t.report.submitting
-                  : isAuthenticated
-                    ? t.report.submit
-                    : t.report.signInRequiredBtn}
-              </button>
+              />
 
               {statusMsg && (
                 <div

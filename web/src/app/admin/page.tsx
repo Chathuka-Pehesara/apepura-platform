@@ -15,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { GlidingTabs, HoldToConfirmButton } from "@/components/MotionControls";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { fetchPublicIncidents, type PublicIncidentPin } from "@/lib/api";
 import { saveSession, useAuthSession } from "@/lib/auth";
@@ -207,19 +208,18 @@ export default function AdminConsolePage() {
               </div>
             </div>
 
-            <div className="tab-bar" style={{ marginTop: "18px" }}>
-              <button type="button" className={activeTab === "queue" ? "tab-btn tab-btn-active" : "tab-btn"} onClick={() => setActiveTab("queue")}>
-                <ShieldAlert size={14} /> {t.admin.tabQueue}
-              </button>
-              <button type="button" className={activeTab === "agents" ? "tab-btn tab-btn-active" : "tab-btn"} onClick={() => setActiveTab("agents")}>
-                <Layers size={14} /> {t.admin.tabAgents}
-              </button>
-              <button type="button" className={activeTab === "mcp" ? "tab-btn tab-btn-active" : "tab-btn"} onClick={() => setActiveTab("mcp")}>
-                <Server size={14} /> {t.admin.tabMcp}
-              </button>
-              <button type="button" className={activeTab === "authorities" ? "tab-btn tab-btn-active" : "tab-btn"} onClick={() => setActiveTab("authorities")}>
-                <Building2 size={14} /> {t.admin.tabAuthorities}
-              </button>
+            <div style={{ marginTop: "18px" }}>
+              <GlidingTabs<AdminTab>
+                ariaLabel="Admin Console Sections"
+                value={activeTab}
+                onChange={setActiveTab}
+                options={[
+                  { id: "queue", label: t.admin.tabQueue, icon: <ShieldAlert size={14} /> },
+                  { id: "agents", label: t.admin.tabAgents, icon: <Layers size={14} /> },
+                  { id: "mcp", label: t.admin.tabMcp, icon: <Server size={14} /> },
+                  { id: "authorities", label: t.admin.tabAuthorities, icon: <Building2 size={14} /> },
+                ]}
+              />
             </div>
 
             {actionMsg && (
@@ -316,15 +316,14 @@ export default function AdminConsolePage() {
                               >
                                 Verify
                               </button>
-                              <button
-                                type="button"
-                                className="btn-outline"
+                              <HoldToConfirmButton
+                                label={t.motion.holdToResolve}
+                                holdingLabel={t.motion.keepHolding}
                                 disabled={!canResolve}
-                                style={{ opacity: canResolve ? 1 : 0.4, cursor: canResolve ? "pointer" : "not-allowed" }}
-                                onClick={() => transitionStatus(inc.id, inc.reference_code, "RESOLVED")}
-                              >
-                                Resolve
-                              </button>
+                                tone="primary"
+                                icon={<CheckCircle2 size={14} />}
+                                onConfirm={() => transitionStatus(inc.id, inc.reference_code, "RESOLVED")}
+                              />
                             </>
                           )}
                         </td>
