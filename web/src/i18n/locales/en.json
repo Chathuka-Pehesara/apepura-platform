@@ -196,7 +196,10 @@
     "tabQueue": "Moderation Queue",
     "tabAgents": "Assistants & Routing",
     "tabMcp": "Safety & Integrations",
-    "tabAuthorities": "LK Authorities"
+    "tabAuthorities": "LK Authorities",
+    "verify": "Verify",
+    "verifying": "Verifying...",
+    "approvalPending": "Review Letter First"
   },
   "review": {
     "title": "How This Report Was Reviewed",

@@ -331,15 +331,29 @@ export default function ReportWizardPage() {
               )}
 
               {nearby.length > 0 && (
-                <div style={{ padding: "12px 14px", background: "#fff7ed", borderRadius: "10px", border: "1px solid #fed7aa", fontSize: "0.86rem" }}>
+                <div style={{ padding: "12px 14px", background: "#fff7ed", borderRadius: "10px", border: "1px solid #fed7aa", fontSize: "0.86rem", display: "grid", gap: "8px" }}>
                   <strong>{t.report.nearbyFound}</strong>
-                  <ul style={{ margin: "6px 0 0", paddingLeft: "18px" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                     {nearby.map((n) => (
-                      <li key={n.id}>
-                        {n.road_name ?? n.reference_code} ({n.status})
-                      </li>
+                      <Link
+                        key={n.id}
+                        href={`/incidents/${n.id}`}
+                        style={{
+                          padding: "5px 10px",
+                          borderRadius: "8px",
+                          background: "#ffffff",
+                          border: "1px solid #fed7aa",
+                          color: "#9a3412",
+                          textDecoration: "none",
+                          fontWeight: 600,
+                          fontSize: "0.8rem",
+                        }}
+                      >
+                        {n.reference_code} —{" "}
+                        {t.common.status[n.status as keyof typeof t.common.status] ?? n.status}
+                      </Link>
                     ))}
-                  </ul>
+                  </div>
                 </div>
               )}
             </section>

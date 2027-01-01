@@ -15,7 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { GlidingTabs, HoldToConfirmButton } from "@/components/MotionControls";
+import { GlidingTabs, HoldToConfirmButton, ProgressActionButton } from "@/components/MotionControls";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { fetchPublicIncidents, type PublicIncidentPin } from "@/lib/api";
 import { saveSession, useAuthSession } from "@/lib/auth";
@@ -48,6 +48,8 @@ export default function AdminConsolePage() {
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [actionKind, setActionKind] = useState<"success" | "error">("success");
   const [showHitlLink, setShowHitlLink] = useState(false);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [pendingDraftIds, setPendingDraftIds] = useState<Set<string>>(new Set());
 
   // AgentOps state
   const [agents, setAgents] = useState<AgentItem[]>([]);
@@ -66,6 +68,30 @@ export default function AdminConsolePage() {
       setIncidents(live);
     });
   }, []);
+
+  useEffect(() => {
+    if (!isStaff || !user?.accessToken) return;
+    let cancelled = false;
+    fetch(`${API_BASE}/dossiers/pending`, {
+      headers: { Authorization: `Bearer ${user.accessToken}` },
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (cancelled || !res.ok) return;
+        const rows = (await res.json()) as Array<{ incident_id: string; status: string }>;
+        setPendingDraftIds(
+          new Set(
+            rows
+              .filter((r) => r.status === "DRAFT_PENDING_APPROVAL")
+              .map((r) => r.incident_id)
+          )
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isStaff, user?.accessToken]);
 
   useEffect(() => {
     if (!isStaff || !user?.accessToken) return;
@@ -95,6 +121,9 @@ export default function AdminConsolePage() {
   async function transitionStatus(incidentId: string, refCode: string, targetStatus: string) {
     setActionMsg(null);
     setShowHitlLink(false);
+    if (targetStatus === "VERIFIED") {
+      setVerifyingId(incidentId);
+    }
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`;
@@ -117,6 +146,11 @@ export default function AdminConsolePage() {
         setActionMsg(label);
         if (targetStatus === "VERIFIED") {
           setShowHitlLink(true);
+          setPendingDraftIds((prev) => {
+            const next = new Set(prev);
+            next.add(incidentId);
+            return next;
+          });
         }
       } else if (res.status === 401) {
         saveSession(null);
@@ -130,6 +164,10 @@ export default function AdminConsolePage() {
     } catch {
       setActionKind("error");
       setActionMsg("Could not reach the server. Please try again shortly.");
+    } finally {
+      if (targetStatus === "VERIFIED") {
+        setVerifyingId(null);
+      }
     }
   }
 
@@ -277,7 +315,8 @@ export default function AdminConsolePage() {
                     const st = inc.status.toUpperCase();
                     const canTriage = st === "REPORTED" || st === "OPEN";
                     const canVerify = st === "TRIAGED";
-                    const canResolve = st === "VERIFIED";
+                    const hasPendingDraft = pendingDraftIds.has(inc.id);
+                    const canResolve = st === "VERIFIED" && !hasPendingDraft;
                     const isLocked = st === "RESOLVED";
                     return (
                       <tr key={inc.id}>
@@ -307,23 +346,37 @@ export default function AdminConsolePage() {
                               >
                                 Mark Triaged
                               </button>
-                              <button
-                                type="button"
-                                className="btn-outline"
+                              <ProgressActionButton
+                                state={verifyingId === inc.id ? "loading" : "idle"}
+                                idleLabel={t.admin.verify}
+                                loadingLabel={t.admin.verifying}
+                                successLabel={t.motion.done}
                                 disabled={!canVerify}
-                                style={{ opacity: canVerify ? 1 : 0.4, cursor: canVerify ? "pointer" : "not-allowed" }}
+                                className="btn-outline"
+                                style={{
+                                  opacity: canVerify || verifyingId === inc.id ? 1 : 0.4,
+                                  cursor: canVerify ? "pointer" : "not-allowed",
+                                }}
                                 onClick={() => transitionStatus(inc.id, inc.reference_code, "VERIFIED")}
-                              >
-                                Verify
-                              </button>
-                              <HoldToConfirmButton
-                                label={t.motion.holdToResolve}
-                                holdingLabel={t.motion.keepHolding}
-                                disabled={!canResolve}
-                                tone="primary"
-                                icon={<CheckCircle2 size={14} />}
-                                onConfirm={() => transitionStatus(inc.id, inc.reference_code, "RESOLVED")}
                               />
+                              {hasPendingDraft ? (
+                                <Link
+                                  href="/admin/hitl"
+                                  className="preview-chip"
+                                  style={{ textDecoration: "none", padding: "6px 10px", fontSize: "0.76rem" }}
+                                >
+                                  {t.admin.approvalPending} &rarr;
+                                </Link>
+                              ) : (
+                                <HoldToConfirmButton
+                                  label={t.motion.holdToResolve}
+                                  holdingLabel={t.motion.keepHolding}
+                                  disabled={!canResolve}
+                                  tone="primary"
+                                  icon={<CheckCircle2 size={14} />}
+                                  onConfirm={() => transitionStatus(inc.id, inc.reference_code, "RESOLVED")}
+                                />
+                              )}
                             </>
                           )}
                         </td>

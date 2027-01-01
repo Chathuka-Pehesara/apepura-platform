@@ -223,7 +223,6 @@ export function ProgressActionButton({
       style={style}
     >
       <span aria-hidden="true" className="progress-morph-fill" />
-      <span aria-hidden="true" className="progress-morph-track" />
       <span className="progress-morph-content" key={state}>
         <span className={isSuccess ? "progress-icon-pop" : "progress-icon-wrap"}>
           {isBusy ? (

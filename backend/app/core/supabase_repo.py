@@ -535,6 +535,17 @@ async def transition_incident_status_db(
                 f"Next allowed status is {expected_next or 'NONE'}."
             )
 
+        if target == "RESOLVED":
+            attrs = inc.category_attributes or {}
+            dossier = attrs.get("dossier_draft")
+            if (
+                isinstance(dossier, dict)
+                and dossier.get("status") == "DRAFT_PENDING_APPROVAL"
+            ):
+                raise ValueError(
+                    "Please approve or reject the outgoing letter draft before resolving."
+                )
+
         inc.status = target
         await session.commit()
         return {
