@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Camera,
@@ -39,6 +39,60 @@ export default function ReportWizardPage() {
   const [compressedInfo, setCompressedInfo] = useState<string | null>(null);
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
   const [photoName, setPhotoName] = useState<string>("photo.jpg");
+  const [locationName, setLocationName] = useState<string>("");
+  const [lookingUpLoc, setLookingUpLoc] = useState(false);
+
+  useEffect(() => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      setLocationName("");
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setLookingUpLoc(true);
+      fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+          lat
+        )}&lon=${encodeURIComponent(lng)}&zoom=16`
+      )
+        .then(async (res) => {
+          if (cancelled || !res.ok) return;
+          const data = (await res.json()) as {
+            display_name?: string;
+            address?: {
+              road?: string;
+              suburb?: string;
+              neighbourhood?: string;
+              village?: string;
+              town?: string;
+              city?: string;
+            };
+          };
+          const a = data.address;
+          const parts = [
+            a?.road,
+            a?.neighbourhood || a?.suburb || a?.village,
+            a?.town || a?.city,
+          ].filter((x): x is string => Boolean(x));
+          const shortName =
+            parts.length > 0
+              ? parts.slice(0, 2).join(", ")
+              : (data.display_name ?? "").split(",").slice(0, 2).join(",").trim();
+          setLocationName(shortName);
+        })
+        .catch(() => {
+          if (!cancelled) setLocationName("");
+        })
+        .finally(() => {
+          if (!cancelled) setLookingUpLoc(false);
+        });
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [lat, lng]);
 
   const authorityPreview = useMemo(
     () => previewAuthorityRouting(roadClass, "Colombo"),
@@ -183,7 +237,10 @@ export default function ReportWizardPage() {
           location_source: "MANUAL_PIN",
           raw_text: rawText,
           language: locale,
-          category_attributes: { road_class: roadClass },
+          category_attributes: {
+            road_class: roadClass,
+            ...(locationName ? { location_name: locationName } : {}),
+          },
         }),
       });
       if (res.ok) {
@@ -315,6 +372,24 @@ export default function ReportWizardPage() {
                 </label>
               </div>
 
+              <label className="report-field">
+                <span>{t.report.locationName}</span>
+                <input
+                  type="text"
+                  readOnly
+                  value={
+                    lookingUpLoc
+                      ? t.report.lookingUpLocation
+                      : locationName || t.report.locationUnavailable
+                  }
+                  style={{
+                    background: "#f1f5f9",
+                    color: locationName ? "#0f172a" : "#64748b",
+                    cursor: "default",
+                  }}
+                />
+              </label>
+
               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                 <button type="button" className="filter-pill" onClick={detectGps}>
                   <Navigation size={14} /> {t.report.useLocation}
@@ -331,27 +406,44 @@ export default function ReportWizardPage() {
               )}
 
               {nearby.length > 0 && (
-                <div style={{ padding: "12px 14px", background: "#fff7ed", borderRadius: "10px", border: "1px solid #fed7aa", fontSize: "0.86rem", display: "grid", gap: "8px" }}>
-                  <strong>{t.report.nearbyFound}</strong>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                <div style={{ padding: "14px", background: "#fff7ed", borderRadius: "12px", border: "1px solid #fed7aa", fontSize: "0.86rem", display: "grid", gap: "8px" }}>
+                  <strong>{t.report.nearbyFound} ({nearby.length})</strong>
+                  <div style={{ display: "grid", gap: "6px", maxHeight: "230px", overflowY: "auto", paddingRight: "2px" }}>
                     {nearby.map((n) => (
-                      <Link
+                      <div
                         key={n.id}
-                        href={`/incidents/${n.id}`}
                         style={{
-                          padding: "5px 10px",
-                          borderRadius: "8px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "10px",
+                          padding: "8px 11px",
+                          borderRadius: "9px",
                           background: "#ffffff",
                           border: "1px solid #fed7aa",
-                          color: "#9a3412",
-                          textDecoration: "none",
-                          fontWeight: 600,
-                          fontSize: "0.8rem",
                         }}
                       >
-                        {n.reference_code} —{" "}
-                        {t.common.status[n.status as keyof typeof t.common.status] ?? n.status}
-                      </Link>
+                        <div style={{ display: "grid", gap: "2px", minWidth: 0 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                            <strong style={{ color: "#0f172a", fontSize: "0.84rem" }}>
+                              {n.reference_code}
+                            </strong>
+                            <span className="badge" style={{ fontSize: "0.7rem" }}>
+                              {t.common.status[n.status as keyof typeof t.common.status] ?? n.status}
+                            </span>
+                          </div>
+                          <span style={{ color: "#64748b", fontSize: "0.78rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {n.road_name ?? `${n.lat.toFixed(4)}, ${n.lng.toFixed(4)}`}
+                          </span>
+                        </div>
+                        <Link
+                          href={`/incidents/${n.id}`}
+                          className="btn-outline"
+                          style={{ padding: "5px 10px", fontSize: "0.76rem", whiteSpace: "nowrap" }}
+                        >
+                          {t.report.viewReport} &rarr;
+                        </Link>
+                      </div>
                     ))}
                   </div>
                 </div>

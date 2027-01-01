@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   Building2,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FileCheck2,
   Layers,
   Lock,
@@ -50,6 +52,12 @@ export default function AdminConsolePage() {
   const [showHitlLink, setShowHitlLink] = useState(false);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [pendingDraftIds, setPendingDraftIds] = useState<Set<string>>(new Set());
+  const [queuePage, setQueuePage] = useState(1);
+  const QUEUE_PAGE_SIZE = 5;
+  const totalQueuePages = Math.max(1, Math.ceil(incidents.length / QUEUE_PAGE_SIZE));
+  const safeQueuePage = Math.min(queuePage, totalQueuePages);
+  const queueStartIdx = (safeQueuePage - 1) * QUEUE_PAGE_SIZE;
+  const pagedIncidents = incidents.slice(queueStartIdx, queueStartIdx + QUEUE_PAGE_SIZE);
 
   // AgentOps state
   const [agents, setAgents] = useState<AgentItem[]>([]);
@@ -297,8 +305,13 @@ export default function AdminConsolePage() {
           </div>
 
           {activeTab === "queue" && (
-            <div className="card" style={{ padding: "24px", overflowX: "auto" }}>
-              <h2 style={{ margin: "0 0 12px", fontSize: "1.1rem" }}>Incident Moderation Queue</h2>
+            <div className="card" style={{ padding: "24px", overflowX: "auto", display: "grid", gap: "14px" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                <h2 style={{ margin: 0, fontSize: "1.1rem" }}>Incident Moderation Queue</h2>
+                <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                  {t.myReports.showing} {incidents.length === 0 ? 0 : queueStartIdx + 1}–{Math.min(queueStartIdx + QUEUE_PAGE_SIZE, incidents.length)} {t.myReports.of} {incidents.length}
+                </span>
+              </div>
               <table className="data-table">
                 <thead>
                   <tr>
@@ -311,7 +324,7 @@ export default function AdminConsolePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {incidents.map((inc) => {
+                  {pagedIncidents.map((inc) => {
                     const st = inc.status.toUpperCase();
                     const canTriage = st === "REPORTED" || st === "OPEN";
                     const canVerify = st === "TRIAGED";
@@ -385,6 +398,30 @@ export default function AdminConsolePage() {
                   })}
                 </tbody>
               </table>
+
+              <div className="pagination-bar">
+                <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                  {t.myReports.pageLabel} {safeQueuePage} {t.myReports.of} {totalQueuePages} ({QUEUE_PAGE_SIZE} {t.myReports.maxPerPage})
+                </span>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    disabled={safeQueuePage <= 1}
+                    onClick={() => setQueuePage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft size={14} /> {t.myReports.prev}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    disabled={safeQueuePage >= totalQueuePages}
+                    onClick={() => setQueuePage((p) => Math.min(totalQueuePages, p + 1))}
+                  >
+                    {t.myReports.next} <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

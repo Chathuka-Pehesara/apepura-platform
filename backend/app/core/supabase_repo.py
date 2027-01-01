@@ -281,6 +281,7 @@ async def list_public_incidents_db(limit: int = 50) -> list[PublicIncidentPin]:
                 lng_expr.label("lng"),
                 Incident.adm3_pcode,
                 Incident.reliability_score,
+                Incident.category_attributes,
                 Incident.created_at,
             )
             .join(IncidentCategory, Incident.category_id == IncidentCategory.id)
@@ -299,7 +300,11 @@ async def list_public_incidents_db(limit: int = 50) -> list[PublicIncidentPin]:
                 lat=float(row.lat),
                 lng=float(row.lng),
                 adm3_pcode=row.adm3_pcode,
-                road_name=f"{float(row.lat):.4f}, {float(row.lng):.4f}",
+                road_name=(
+                    str((row.category_attributes or {}).get("location_name")).strip()
+                    if (row.category_attributes or {}).get("location_name")
+                    else f"{float(row.lat):.4f}, {float(row.lng):.4f}"
+                ),
                 reliability_score=int(row.reliability_score),
                 created_at=row.created_at,
             )
@@ -581,6 +586,7 @@ async def find_nearby_open_incidents_db(
                 lng_expr.label("lng"),
                 Incident.adm3_pcode,
                 Incident.reliability_score,
+                Incident.category_attributes,
                 Incident.created_at,
                 dist_expr.label("distance_m"),
             )
@@ -602,7 +608,11 @@ async def find_nearby_open_incidents_db(
                 "lat": float(row.lat),
                 "lng": float(row.lng),
                 "adm3_pcode": row.adm3_pcode,
-                "road_name": f"{float(row.lat):.4f}, {float(row.lng):.4f}",
+                "road_name": (
+                    str((row.category_attributes or {}).get("location_name")).strip()
+                    if (row.category_attributes or {}).get("location_name")
+                    else f"{float(row.lat):.4f}, {float(row.lng):.4f}"
+                ),
                 "reliability_score": int(row.reliability_score),
                 "created_at": row.created_at,
                 "distance_m": round(float(row.distance_m), 1),
