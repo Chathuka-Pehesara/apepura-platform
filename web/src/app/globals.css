@@ -714,6 +714,20 @@ input, textarea, select {
   vertical-align: middle;
 }
 
+.table-action-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.table-action-row .hold-btn {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
 .btn-outline {
   border: 1px solid var(--border);
   background: #ffffff;
@@ -1976,24 +1990,52 @@ html[lang="ta"] .maplibregl-popup.apepura-popup {
 .progress-morph-btn {
   position: relative;
   overflow: hidden;
+  border-radius: 12px;
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 220ms ease,
-    box-shadow 220ms ease,
-    opacity 180ms ease;
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 260ms ease,
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    letter-spacing 220ms ease;
+}
+
+.progress-morph-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(20, 83, 45, 0.22);
 }
 
 .progress-morph-btn:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: scale(0.975);
 }
 
 .progress-morph-btn.is-loading {
   cursor: wait;
+  border-radius: 999px;
+  background: #14532d !important;
+  box-shadow: 0 4px 14px rgba(20, 83, 45, 0.24);
+  letter-spacing: 0.01em;
 }
 
 .progress-morph-btn.is-success {
+  border-radius: 999px;
   background: #15803d !important;
   color: #ffffff !important;
+  box-shadow: 0 0 0 4px rgba(21, 128, 61, 0.16), 0 8px 20px rgba(21, 128, 61, 0.24);
+}
+
+.progress-morph-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.14);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.progress-morph-btn.is-loading .progress-morph-fill {
+  opacity: 1;
+  animation: progress-fill-grow 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .progress-morph-track {
@@ -2001,9 +2043,15 @@ html[lang="ta"] .maplibregl-popup.apepura-popup {
   left: 0;
   bottom: 0;
   height: 3px;
-  width: 42%;
-  background: rgba(255, 255, 255, 0.85);
-  animation: progress-sweep 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  width: 38%;
+  background: rgba(255, 255, 255, 0.92);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.progress-morph-btn.is-loading .progress-morph-track {
+  opacity: 1;
+  animation: progress-sweep 0.95s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .progress-morph-content {
@@ -2013,18 +2061,71 @@ html[lang="ta"] .maplibregl-popup.apepura-popup {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  animation: label-rise-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.progress-icon-pop {
+  display: inline-flex;
+  align-items: center;
+  animation: check-pop 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.progress-label-swap {
+  display: inline-block;
 }
 
 .motion-spin {
-  animation: motion-rotate 0.8s linear infinite;
+  animation: motion-rotate 0.75s linear infinite;
 }
 
 @keyframes progress-sweep {
   0% {
-    transform: translateX(-100%);
+    transform: translateX(-110%);
   }
   100% {
-    transform: translateX(300%);
+    transform: translateX(310%);
+  }
+}
+
+@keyframes progress-fill-grow {
+  0% {
+    transform: scaleX(0.08);
+  }
+  65% {
+    transform: scaleX(0.76);
+  }
+  100% {
+    transform: scaleX(0.94);
+  }
+}
+
+@keyframes label-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  70% {
+    transform: scale(1.16);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -2043,7 +2144,10 @@ html[lang="ta"] .maplibregl-popup.apepura-popup {
   .hold-btn,
   .hold-btn-fill,
   .progress-morph-btn,
+  .progress-morph-fill,
   .progress-morph-track,
+  .progress-morph-content,
+  .progress-icon-pop,
   .motion-spin {
     transition: none !important;
     animation: none !important;

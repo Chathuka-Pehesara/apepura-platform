@@ -15,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { HoldToConfirmButton } from "@/components/MotionControls";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { saveSession, useAuthSession } from "@/lib/auth";
 import { getStoredPreviewReports } from "@/lib/previewData";
@@ -47,6 +48,8 @@ export default function MyReportsAndPrivacyPage() {
   const [rows, setRows] = useState<MyReportRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pdpaStatus, setPdpaStatus] = useState<string | null>(null);
   const userId = user?.id;
@@ -145,6 +148,42 @@ export default function MyReportsAndPrivacyPage() {
       );
     } catch {
       setPdpaStatus("Could not reach the service right now.");
+    }
+  }
+
+  async function handleDeleteResolved(reportId: string, refCode: string) {
+    if (!user?.accessToken) return;
+    setLoadError(null);
+    setActionMsg(null);
+    const snapshot = rows;
+    // Animate row out immediately for instant feedback
+    setRemovingId(reportId);
+    window.setTimeout(() => {
+      setRows((prev) => prev.filter((r) => r.id !== reportId));
+      setRemovingId(null);
+    }, 220);
+
+    try {
+      const res = await fetch(`${API_BASE}/reports/${reportId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${user.accessToken}` },
+      });
+      if (res.status === 204 || res.ok) {
+        setActionMsg(`${refCode} — ${t.motion.deletedMsg}`);
+      } else if (res.status === 401) {
+        setRows(snapshot);
+        setRemovingId(null);
+        saveSession(null);
+      } else {
+        setRows(snapshot);
+        setRemovingId(null);
+        const err = (await res.json().catch(() => ({}))) as { detail?: string };
+        setLoadError(err.detail ?? t.motion.deleteErrorMsg);
+      }
+    } catch {
+      setRows(snapshot);
+      setRemovingId(null);
+      setLoadError(t.motion.deleteErrorMsg);
     }
   }
 
@@ -251,6 +290,26 @@ export default function MyReportsAndPrivacyPage() {
                 </span>
               </div>
 
+              {actionMsg && (
+                <div
+                  style={{
+                    padding: "10px 14px",
+                    borderRadius: "10px",
+                    background: "#f0fdf4",
+                    border: "1px solid #bbf7d0",
+                    color: "#166534",
+                    fontSize: "0.86rem",
+                    fontWeight: 500,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                  }}
+                >
+                  <CheckCircle2 size={15} />
+                  <span>{actionMsg}</span>
+                </div>
+              )}
+
               {loading ? (
                 <div style={{ padding: "24px", textAlign: "center", color: "var(--muted)", fontSize: "0.9rem" }}>
                   {t.myReports.loading}
@@ -284,22 +343,42 @@ export default function MyReportsAndPrivacyPage() {
                       {pagedRows.map((inc) => {
                         const catKey = inc.label.replaceAll(" ", "_").toUpperCase() as keyof typeof t.common.category;
                         const statusKey = inc.status as keyof typeof t.common.status;
+                        const isRemoving = removingId === inc.id;
                         return (
-                          <tr key={inc.id}>
-                            <td><strong>{inc.reference_code}</strong></td>
+                          <tr
+                            key={inc.id}
+                            style={{
+                              opacity: isRemoving ? 0 : 1,
+                              transform: isRemoving ? "translateX(12px)" : "translateX(0)",
+                              transition: "opacity 220ms ease, transform 220ms ease",
+                            }}
+                          >
+                            <td style={{ whiteSpace: "nowrap" }}><strong>{inc.reference_code}</strong></td>
                             <td>{t.common.category[catKey] ?? inc.label}</td>
                             <td><span className="badge">{t.common.status[statusKey] ?? inc.status}</span></td>
-                            <td style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
+                            <td style={{ color: "var(--muted)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
                               {new Date(inc.created_at).toLocaleDateString()}
                             </td>
                             <td>
-                              <Link
-                                href={`/incidents/${inc.incident_id}`}
-                                className="btn-outline"
-                                style={{ padding: "5px 11px", fontSize: "0.78rem" }}
-                              >
-                                {t.myReports.viewPhotos}
-                              </Link>
+                              <div className="table-action-row">
+                                <Link
+                                  href={`/incidents/${inc.incident_id}`}
+                                  className="btn-outline"
+                                  style={{ padding: "5px 10px", fontSize: "0.78rem", whiteSpace: "nowrap" }}
+                                >
+                                  {t.myReports.viewPhotos}
+                                </Link>
+                                {inc.status.toUpperCase() === "RESOLVED" && (
+                                  <HoldToConfirmButton
+                                    label={t.motion.holdToDelete}
+                                    holdingLabel={t.motion.keepHolding}
+                                    tone="danger"
+                                    durationMs={750}
+                                    icon={<Trash2 size={13} />}
+                                    onConfirm={() => handleDeleteResolved(inc.id, inc.reference_code)}
+                                  />
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );

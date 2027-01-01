@@ -268,8 +268,11 @@
   "motion": {
     "holdToResolve": "Hold to Resolve",
     "holdToReject": "Hold to Reject",
+    "holdToDelete": "Hold to Delete",
     "keepHolding": "Keep holding...",
-    "done": "Done"
+    "done": "Done",
+    "deletedMsg": "Resolved report deleted.",
+    "deleteErrorMsg": "Could not delete this report right now."
   },
   "footer": {
     "explore": "Explore",

@@ -812,3 +812,47 @@ async def save_agent_toggle_db(*, agent_id: str, enabled: bool, actor_id: str) -
         )
         session.add(entry)
         await session.commit()
+
+
+async def delete_my_resolved_report_db(*, report_id: uuid.UUID, owner_id: uuid.UUID) -> None:
+    """Permanently delete a user's own report only if its incident status is RESOLVED."""
+    from sqlalchemy import delete as sa_delete
+
+    from app.modules.incidents.models import Evidence
+
+    factory = get_session_factory()
+    async with factory() as session:
+        rep_res = await session.execute(select(CitizenReport).where(CitizenReport.id == report_id))
+        report = rep_res.scalar_one_or_none()
+        if report is None:
+            raise LookupError("Report not found.")
+        if report.reporter_id != owner_id:
+            raise PermissionError("You can only delete your own reports.")
+
+        incident_id = report.incident_id
+        inc = None
+        if incident_id is not None:
+            inc_res = await session.execute(select(Incident).where(Incident.id == incident_id))
+            inc = inc_res.scalar_one_or_none()
+            if inc is not None and inc.status.upper() != "RESOLVED":
+                raise ValueError("Only resolved reports can be deleted.")
+
+        await session.execute(sa_delete(Evidence).where(Evidence.report_id == report.id))
+        await session.delete(report)
+        await session.flush()
+
+        if incident_id is not None and inc is not None:
+            other_count = (
+                await session.execute(
+                    select(func.count(CitizenReport.id)).where(
+                        CitizenReport.incident_id == incident_id
+                    )
+                )
+            ).scalar() or 0
+            if int(other_count) == 0:
+                await session.execute(
+                    sa_delete(Evidence).where(Evidence.incident_id == incident_id)
+                )
+                await session.delete(inc)
+
+        await session.commit()

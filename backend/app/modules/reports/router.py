@@ -10,6 +10,7 @@ from app.core.rate_limit import RateLimitRule, rate_limit_dependency
 from app.core.rbac import Principal, RoleCode, require_roles
 from app.core.supabase_repo import (
     create_report_and_incident_db,
+    delete_my_resolved_report_db,
     find_nearby_open_incidents_db,
     list_my_reports_db,
     upload_report_photo_db,
@@ -232,3 +233,26 @@ async def upload_report_photo(
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/{report_id}",
+    status_code=204,
+    summary="Delete Your Own Resolved Report",
+)
+async def delete_my_resolved_report(
+    report_id: uuid.UUID,
+    principal: Principal = Depends(_REPORTER_GUARD),  # noqa: B008
+) -> None:
+    """Allow citizens to permanently delete their own reports once RESOLVED."""
+    assert principal.user_id is not None
+    if get_settings().environment == "test":
+        raise HTTPException(status_code=501, detail="Delete requires hosted database mode.")
+    try:
+        await delete_my_resolved_report_db(report_id=report_id, owner_id=principal.user_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc

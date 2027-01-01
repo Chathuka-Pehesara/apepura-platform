@@ -198,7 +198,7 @@ interface ProgressActionButtonProps {
   style?: React.CSSProperties;
 }
 
-/** Button that smoothly morphs into an animated progress track and success checkmark. */
+/** Button that smoothly morphs into an animated pill progress indicator and pop-in checkmark. */
 export function ProgressActionButton({
   type = "button",
   state,
@@ -222,16 +222,21 @@ export function ProgressActionButton({
       className={`progress-morph-btn ${isBusy ? "is-loading" : ""} ${isSuccess ? "is-success" : ""} ${className}`}
       style={style}
     >
-      {isBusy && <span aria-hidden="true" className="progress-morph-track" />}
-      <span className="progress-morph-content">
-        {isBusy ? (
-          <Loader2 size={16} className="motion-spin" />
-        ) : isSuccess ? (
-          <Check size={16} />
-        ) : (
-          icon
-        )}
-        <span>{isBusy ? loadingLabel : isSuccess ? successLabel : idleLabel}</span>
+      <span aria-hidden="true" className="progress-morph-fill" />
+      <span aria-hidden="true" className="progress-morph-track" />
+      <span className="progress-morph-content" key={state}>
+        <span className={isSuccess ? "progress-icon-pop" : "progress-icon-wrap"}>
+          {isBusy ? (
+            <Loader2 size={16} className="motion-spin" />
+          ) : isSuccess ? (
+            <Check size={16} strokeWidth={2.8} />
+          ) : (
+            icon
+          )}
+        </span>
+        <span className="progress-label-swap">
+          {isBusy ? loadingLabel : isSuccess ? successLabel : idleLabel}
+        </span>
       </span>
     </button>
   );
